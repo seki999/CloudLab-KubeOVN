@@ -5,7 +5,7 @@ set -euo pipefail
 ns=cl-vpn
 x() { kubectl -n "$ns" exec "$1" -- sh -c "$2"; }
 for p in cl-wg-a cl-wg-b; do
-  for i in $(seq 1 60); do x "$p" 'command -v wg' >/dev/null 2>&1 && break; sleep 2; done
+  for _ in $(seq 1 60); do x "$p" 'command -v wg' >/dev/null 2>&1 && break; sleep 2; done
   x "$p" 'umask 077; [ -f /tmp/wg.key ] || wg genkey > /tmp/wg.key; wg pubkey < /tmp/wg.key > /tmp/wg.pub'
 done
 pub_a=$(x cl-wg-a 'cat /tmp/wg.pub'); pub_b=$(x cl-wg-b 'cat /tmp/wg.pub')

@@ -2,7 +2,7 @@
 # Verifies Lesson 18: both FRR pods have an Established session and learned 1 prefix.
 set -euo pipefail
 fail() { echo "FAIL: $*"; exit 1; }
-for i in $(seq 1 30); do
+for _ in $(seq 1 30); do
   got=$(kubectl -n cl-bgp exec cl-frr-cloud -- vtysh -c 'show ip bgp' 2>/dev/null | grep -c '10.20.0.0/16' || true)
   [ "$got" -ge 1 ] && break
   sleep 2

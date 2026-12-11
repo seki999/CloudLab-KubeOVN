@@ -1,6 +1,10 @@
 extends: default
 rules:
-  line-length: { max: 200 }
+  line-length:
+    max: 200
+    ignore: |
+      infrastructure/kube-ovn/generated/
+      infrastructure/terraform/local-lab/cloudlab-kubeovn.yaml
   document-start: disable
   truthy: { check-keys: false }
   braces: { max-spaces-inside: 1 }

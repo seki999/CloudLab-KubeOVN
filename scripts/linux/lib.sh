@@ -15,8 +15,10 @@ cl_die()  { cl_log "$1" ERROR >&2; exit 1; }
 cl_load_versions() {
   local f="$CL_SRC/infrastructure/versions.env"
   [ -f "$f" ] || cl_die "versions file not found: $f"
+  set -a
   # shellcheck disable=SC1090
-  set -a; . "$f"; set +a
+  . "$f"
+  set +a
 }
 
 # Refuse to act on any cluster that is not the dedicated CloudLab lab cluster.
