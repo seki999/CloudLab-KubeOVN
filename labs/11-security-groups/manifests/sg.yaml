@@ -1,0 +1,87 @@
+# Lesson 11 — tiered security groups on Kube-OVN (requires the Lesson 6 VPC/subnets).
+apiVersion: kubeovn.io/v1
+kind: SecurityGroup
+metadata:
+  name: cl-sg-app
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+spec:
+  allowSameGroupTraffic: true
+  ingressRules:
+    - ipVersion: ipv4
+      policy: allow
+      priority: 10
+      protocol: tcp
+      portRangeMin: 8080
+      portRangeMax: 8080
+      remoteType: address
+      remoteAddress: 10.10.1.0/24
+  egressRules:
+    - ipVersion: ipv4
+      policy: allow
+      priority: 10
+      protocol: all
+      remoteType: address
+      remoteAddress: 0.0.0.0/0
+---
+apiVersion: kubeovn.io/v1
+kind: SecurityGroup
+metadata:
+  name: cl-sg-db
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+spec:
+  allowSameGroupTraffic: true
+  ingressRules:
+    - ipVersion: ipv4
+      policy: allow
+      priority: 10
+      protocol: tcp
+      portRangeMin: 5432
+      portRangeMax: 5432
+      remoteType: securityGroup
+      remoteSecurityGroup: cl-sg-app
+  egressRules:
+    - ipVersion: ipv4
+      policy: allow
+      priority: 10
+      protocol: all
+      remoteType: address
+      remoteAddress: 0.0.0.0/0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-db
+  namespace: cl-aws-private
+  labels: { app: cl-db, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+  annotations:
+    ovn.kubernetes.io/ip_address: 10.10.2.20
+    ovn.kubernetes.io/port_security: "true"
+    ovn.kubernetes.io/security_groups: cl-sg-db
+spec:
+  containers:
+    - name: db
+      image: busybox:1.36
+      command: ["sh", "-c", "while true; do nc -l -p 5432 </dev/null; done"]
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+      securityContext: { allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 65534 }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-app-sg
+  namespace: cl-aws-private
+  labels: { app: cl-app-sg, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+  annotations:
+    ovn.kubernetes.io/port_security: "true"
+    ovn.kubernetes.io/security_groups: cl-sg-app
+spec:
+  containers:
+    - name: c
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 36000"]
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+      securityContext: { allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 65534 }

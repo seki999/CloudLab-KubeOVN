@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudlab-system
+  labels:
+    app.kubernetes.io/part-of: cloudlab-kubeovn
+    cloudlab.io/managed: "true"
+    cloudlab.io/system: "true"
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cloudlab-system-quota
+  namespace: cloudlab-system
+  labels: { cloudlab.io/managed: "true" }
+spec:
+  hard:
+    pods: "6"
+    limits.cpu: "3"
+    limits.memory: 3Gi

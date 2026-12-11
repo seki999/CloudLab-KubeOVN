@@ -1,0 +1,45 @@
+# Serves the built console. NodePort 30080 is bound only to the VM-internal address
+# 192.168.254.10 (kube-proxy nodePortAddresses); Windows reaches it through an SSH
+# tunnel on 127.0.0.1. Nothing is exposed to the LAN or the Internet.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudlab-web
+  namespace: cloudlab-system
+  labels: { app: cloudlab-web, app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true" }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: cloudlab-web } }
+  template:
+    metadata:
+      labels: { app: cloudlab-web, cloudlab.io/managed: "true" }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 101 }
+      containers:
+        - name: web
+          image: __WEB_SERVE_IMAGE__
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 128Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: false }
+          volumeMounts:
+            - { name: site, mountPath: /usr/share/nginx/html, readOnly: true }
+      volumes:
+        - name: site
+          hostPath: { path: /opt/cloudlab/web, type: Directory }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudlab-web
+  namespace: cloudlab-system
+  labels: { app: cloudlab-web, cloudlab.io/managed: "true" }
+spec:
+  type: NodePort
+  selector: { app: cloudlab-web }
+  ports:
+    - { port: 80, targetPort: 8080, nodePort: 30080 }

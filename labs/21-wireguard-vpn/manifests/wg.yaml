@@ -1,0 +1,50 @@
+# Lesson 21 — two pods that will run WireGuard inside their own network namespaces.
+# Keys are generated at runtime by setup-tunnel.sh and never stored in the repository.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cl-vpn
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson21 }
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cl-quota
+  namespace: cl-vpn
+  labels: { cloudlab.io/managed: "true", cloudlab.io/lab: lesson21 }
+spec:
+  hard: { pods: "4", limits.cpu: "1", limits.memory: 256Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-wg-a
+  namespace: cl-vpn
+  labels: { app: cl-wg, cloudlab.io/managed: "true", cloudlab.io/lab: lesson21 }
+spec:
+  containers:
+    - name: wg
+      image: alpine:3.21
+      command: ["sh", "-c", "apk add --no-cache wireguard-tools iproute2 iputils tcpdump >/dev/null && sleep 36000"]
+      resources:
+        requests: { cpu: 20m, memory: 32Mi }
+        limits: { cpu: 200m, memory: 96Mi }
+      securityContext:
+        capabilities: { add: ["NET_ADMIN"] }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-wg-b
+  namespace: cl-vpn
+  labels: { app: cl-wg, cloudlab.io/managed: "true", cloudlab.io/lab: lesson21 }
+spec:
+  containers:
+    - name: wg
+      image: alpine:3.21
+      command: ["sh", "-c", "apk add --no-cache wireguard-tools iproute2 iputils tcpdump >/dev/null && sleep 36000"]
+      resources:
+        requests: { cpu: 20m, memory: 32Mi }
+        limits: { cpu: 200m, memory: 96Mi }
+      securityContext:
+        capabilities: { add: ["NET_ADMIN"] }

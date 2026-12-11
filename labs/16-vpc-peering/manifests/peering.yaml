@@ -1,0 +1,71 @@
+# Lesson 16 — Kube-OVN VPC peering between cl-aws-tokyo (Lesson 6) and a new
+# OCI-style VPC cl-oci-osaka. Teaching equivalent of AWS VPC peering / OCI LPG.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cl-oci-private
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson16 }
+---
+apiVersion: kubeovn.io/v1
+kind: Vpc
+metadata:
+  name: cl-oci-osaka
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson16 }
+spec:
+  namespaces:
+    - cl-oci-private
+  vpcPeerings:
+    - remoteVpc: cl-aws-tokyo
+      localConnectIP: 169.254.100.2/30
+  staticRoutes:
+    - cidr: 10.10.0.0/16
+      nextHopIP: 169.254.100.1
+      policy: policyDst
+---
+apiVersion: kubeovn.io/v1
+kind: Vpc
+metadata:
+  name: cl-aws-tokyo
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+spec:
+  namespaces:
+    - cl-aws-public
+    - cl-aws-private
+  vpcPeerings:
+    - remoteVpc: cl-oci-osaka
+      localConnectIP: 169.254.100.1/30
+  staticRoutes:
+    - cidr: 10.20.0.0/16
+      nextHopIP: 169.254.100.2
+      policy: policyDst
+---
+apiVersion: kubeovn.io/v1
+kind: Subnet
+metadata:
+  name: cl-oci-private
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson16 }
+spec:
+  vpc: cl-oci-osaka
+  cidrBlock: 10.20.2.0/24
+  gateway: 10.20.2.1
+  protocol: IPv4
+  namespaces:
+    - cl-oci-private
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-oci-app
+  namespace: cl-oci-private
+  labels: { app: cl-oci-app, cloudlab.io/managed: "true", cloudlab.io/lab: lesson16 }
+  annotations:
+    ovn.kubernetes.io/ip_address: 10.20.2.10
+spec:
+  containers:
+    - name: c
+      image: busybox:1.36
+      command: ["sh", "-c", "sleep 36000"]
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
+      securityContext: { allowPrivilegeEscalation: false, runAsNonRoot: true, runAsUser: 65534 }

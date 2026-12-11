@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# CloudLab-KubeOVN command line (runs inside the lab VM, or on any Linux host whose
+# current kube context is a dedicated CloudLab lab cluster: name starts with "cloudlab").
+#
+#   cloudlab doctor [--kubevirt]       read-only health checks
+#   cloudlab install --profile <p>     provision this host (root; used by the Windows installer)
+#   cloudlab status [--brief]          cluster and console status
+#   cloudlab lab list                  lessons and whether they ship LIVE LAB files
+#   cloudlab lab start <n>             apply lesson manifests (+ on-demand optional components)
+#   cloudlab lab verify <n>            run the lesson's verify.sh
+#   cloudlab lab stop <n>              delete the lesson's manifests
+#   cloudlab cleanup [--lab <n>|--all] [--yes]   delete CloudLab-labelled lab resources only
+set -euo pipefail
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+export CL_SRC="${CL_SRC:-$(dirname "$self")}"
+# shellcheck source=scripts/linux/lib.sh
+. "$CL_SRC/scripts/linux/lib.sh"
+
+lab_dir() {
+  local n; n="$(printf '%02d' "$((10#$1))")"
+  local d
+  d="$(find "$CL_SRC/labs" -maxdepth 1 -type d -name "${n}-*" | head -n1)"
+  [ -n "$d" ] || cl_die "lesson $1 not found"
+  printf '%s' "$d"
+}
+
+check() { # label command...
+  local label="$1"; shift
+  if "$@" >/dev/null 2>&1; then printf '  [OK]   %s\n' "$label"; else printf '  [FAIL] %s\n' "$label"; failures=$((failures + 1)); fi
+}
+
+cmd_doctor() {
+  failures=0
+  echo "CloudLab doctor (read-only)"
+  check "kubectl installed" command -v kubectl
+  check "kube context is a CloudLab lab context" bash -c "kubectl config current-context | grep -q '^cloudlab'"
+  check "API server reachable" kubectl get --raw /readyz
+  check "node Ready" bash -c "kubectl get nodes --no-headers | awk '{print \$2}' | grep -qx Ready"
+  check "kube-ovn-controller available" kubectl -n kube-system rollout status deploy/kube-ovn-controller --timeout=5s
+  check "kube-ovn-cni daemonset ready" kubectl -n kube-system rollout status ds/kube-ovn-cni --timeout=5s
+  check "default VPC ovn-cluster" kubectl get vpc ovn-cluster
+  check "Kube-OVN is the only CNI" bash -c "[ -z \"\$(find /etc/cni/net.d -maxdepth 1 -type f ! -name '*kube-ovn*' 2>/dev/null)\" ]"
+  check "CoreDNS available" kubectl -n kube-system rollout status deploy/coredns --timeout=5s
+  check "console deployment available" kubectl -n cloudlab-system rollout status deploy/cloudlab-web --timeout=5s
+  check "console answers on ${CL_NODE_IP}:30080" curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/"
+  if [ "${1:-}" = "--kubevirt" ]; then
+    check "/dev/kvm present (nested virtualization)" test -c /dev/kvm
+    check "CPU exposes vmx/svm" bash -c "grep -qE 'vmx|svm' /proc/cpuinfo"
+  fi
+  echo "  [INFO] LIVE LAB backend API: not implemented yet (Phase 2)"
+  [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; return 1; }
+  echo "All checks passed."
+}
+
+cmd_status() {
+  if [ "${1:-}" = "--brief" ]; then
+    kubectl get --raw /readyz >/dev/null 2>&1 || { echo "api: not ready"; return 1; }
+    kubectl -n kube-system rollout status deploy/kube-ovn-controller --timeout=5s >/dev/null 2>&1 || { echo "kube-ovn: not ready"; return 1; }
+    curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/" || { echo "console: not ready"; return 1; }
+    echo "api: ready, kube-ovn: ready, console: ready"
+    return 0
+  fi
+  echo "context: $(kubectl config current-context)"
+  [ -f /etc/cloudlab-installed.env ] && sed 's/^/  /' /etc/cloudlab-installed.env
+  kubectl get nodes -o wide
+  kubectl get vpc,subnet 2>/dev/null || true
+  echo "lab resources (cloudlab.io/managed=true):"
+  kubectl get ns -l cloudlab.io/managed=true
+}
+
+install_optional() { # component
+  cl_load_versions
+  case "$1" in
+    ingress-nginx)
+      helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx >/dev/null
+      cl_audit "install ingress-nginx $INGRESS_NGINX_CHART_VERSION"
+      helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
+        --version "$INGRESS_NGINX_CHART_VERSION" --set controller.service.type=NodePort \
+        --set controller.resources.limits.memory=256Mi --labels cloudlab.io/managed=true --wait ;;
+    kubevirt)
+      test -c /dev/kvm || cl_die "/dev/kvm not available. Re-install with Install-CloudLab.ps1 -WithKubeVirt (nested virtualization) first."
+      cl_audit "install kubevirt $KUBEVIRT_VERSION"
+      kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-operator.yaml"
+      kubectl apply -f "https://github.com/kubevirt/kubevirt/releases/download/${KUBEVIRT_VERSION}/kubevirt-cr.yaml"
+      kubectl -n kubevirt wait kv kubevirt --for condition=Available --timeout=15m ;;
+    *) cl_die "unknown optional component $1" ;;
+  esac
+}
+
+cmd_lab() {
+  local sub="${1:-}"; shift || true
+  case "$sub" in
+    list)
+      for d in "$CL_SRC"/labs/*/; do
+        local name live="-"
+        name="$(basename "$d")"
+        { [ -d "$d/manifests" ] || [ -f "$d/verify.sh" ]; } && live="LIVE"
+        printf '  %-32s %s\n' "$name" "$live"
+      done ;;
+    start)
+      [ -n "${1:-}" ] || cl_die "usage: cloudlab lab start <n>"
+      cl_assert_lab_context
+      local d; d="$(lab_dir "$1")"
+      case "$((10#$1))" in
+        22) install_optional ingress-nginx ;;
+        28) install_optional kubevirt ;;
+        25|27) cl_warn "optional components for lesson $1 are not automated yet (planned Phase 3); follow the README" ;;
+      esac
+      if [ -d "$d/manifests" ]; then
+        cl_audit "lab start $(basename "$d")"
+        kubectl apply -f "$d/manifests/"
+      else
+        echo "lesson $(basename "$d") has no manifests; follow $d/README.md"
+      fi
+      [ -x "$d/setup-peers.sh" ] || [ -f "$d/setup-peers.sh" ] && echo "next: bash $d/setup-peers.sh"
+      [ -f "$d/setup-tunnel.sh" ] && echo "next: bash $d/setup-tunnel.sh"
+      true ;;
+    verify)
+      [ -n "${1:-}" ] || cl_die "usage: cloudlab lab verify <n>"
+      cl_assert_lab_context
+      local d; d="$(lab_dir "$1")"
+      [ -f "$d/verify.sh" ] || cl_die "lesson $(basename "$d") has no automated LIVE verification (see its README)"
+      bash "$d/verify.sh" ;;
+    stop)
+      [ -n "${1:-}" ] || cl_die "usage: cloudlab lab stop <n>"
+      cl_assert_lab_context
+      local d; d="$(lab_dir "$1")"
+      [ -d "$d/manifests" ] || { echo "nothing to stop"; return 0; }
+      cl_audit "lab stop $(basename "$d")"
+      kubectl delete -f "$d/manifests/" --ignore-not-found ;;
+    *) cl_die "usage: cloudlab lab list|start|verify|stop <n>" ;;
+  esac
+}
+
+cmd_cleanup() {
+  cl_assert_lab_context
+  local selector="cloudlab.io/managed=true,cloudlab.io/system!=true" scope="all lab resources"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --lab) selector="cloudlab.io/managed=true,cloudlab.io/lab=lesson$(printf '%02d' "$((10#$2))")"; scope="lesson $2"; shift 2 ;;
+      --all) shift ;;
+      --yes) export CL_ASSUME_YES=1; shift ;;
+      *) cl_die "unknown option $1" ;;
+    esac
+  done
+  echo "Objects selected by '$selector':"
+  kubectl get ns,vpc,subnet,sg,vpc-nat-gateways -l "$selector" 2>/dev/null || true
+  cl_confirm "Delete $scope? Only objects carrying the CloudLab ownership label are affected." || { echo "aborted"; return 1; }
+  cl_audit "cleanup selector=$selector"
+  # Namespaced workloads go with their namespaces; then cluster-scoped Kube-OVN objects.
+  kubectl delete ns -l "$selector" --ignore-not-found --wait=true
+  kubectl delete sg,subnet -l "$selector" --ignore-not-found 2>/dev/null || true
+  kubectl delete vpc -l "$selector" --ignore-not-found 2>/dev/null || true
+}
+
+main() {
+  local cmd="${1:-help}"; shift || true
+  case "$cmd" in
+    doctor) cmd_doctor "$@" ;;
+    install)
+      [ "${1:-}" = "--profile" ] || cl_die "usage: cloudlab install --profile lite|standard|full"
+      exec sudo bash "$CL_SRC/scripts/linux/provision.sh" --profile "$2" ;;
+    status) cmd_status "$@" ;;
+    lab) cmd_lab "$@" ;;
+    cleanup) cmd_cleanup "$@" ;;
+    help|-h|--help) sed -n '2,14p' "$self" | sed 's/^# \{0,1\}//' ;;
+    *) cl_die "unknown command '$cmd' (try: cloudlab help)" ;;
+  esac
+}
+main "$@"

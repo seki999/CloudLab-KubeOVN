@@ -1,0 +1,37 @@
+# Builds the CloudLab frontend from /opt/cloudlab/src inside the lab cluster, so the
+# Windows host needs no Node.js. Output: /opt/cloudlab/web (served by web.yaml).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cloudlab-web-build
+  namespace: cloudlab-system
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true" }
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app: cloudlab-web-build, cloudlab.io/managed: "true" }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: build
+          image: __NODE_BUILD_IMAGE__
+          workingDir: /src
+          env:
+            - { name: VITE_BASE, value: / }
+            - { name: npm_config_cache, value: /src/.npm-cache }
+          command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run build && rm -rf /out/* && cp -r apps/web/dist/. /out/"]
+          resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+          securityContext: { allowPrivilegeEscalation: false }
+          volumeMounts:
+            - { name: src, mountPath: /src }
+            - { name: out, mountPath: /out }
+      volumes:
+        - name: src
+          hostPath: { path: /opt/cloudlab/src, type: Directory }
+        - name: out
+          hostPath: { path: /opt/cloudlab/web, type: Directory }

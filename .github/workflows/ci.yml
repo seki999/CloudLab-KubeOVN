@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Typecheck, lint, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Generated examples are up to date
+        run: |
+          npm run gen:examples
+          git diff --exit-code -- infrastructure/kube-ovn/generated infrastructure/terraform
+
+  e2e:
+    name: Playwright
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-report, path: playwright-report, retention-days: 7 }
+
+  terraform:
+    name: terraform fmt / validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform fmt -check -recursive infrastructure/terraform
+      - name: validate (no credentials, no apply)
+        run: |
+          for d in infrastructure/terraform/local-lab infrastructure/terraform/reference/*/; do
+            echo "::group::$d"
+            terraform -chdir="$d" init -backend=false -input=false
+            terraform -chdir="$d" validate
+            echo "::endgroup::"
+          done
+
+  yaml:
+    name: YAML lint + Kubernetes schema
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install yamllint==1.35.1
+      - run: yamllint -c .yamllint.yaml labs infrastructure .github
+      - name: kubeconform
+        run: |
+          curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
+          tar -xzf kc.tgz kubeconform
+          find labs infrastructure/kube-ovn infrastructure/cloudlab-system infrastructure/kustomize/base -name '*.yaml' \
+            | xargs ./kubeconform -strict -summary -ignore-missing-schemas -skip Kustomization
+
+  shell:
+    name: ShellCheck + bash syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y shellcheck
+      - run: shellcheck -x cloudlab scripts/linux/*.sh labs/*/*.sh
+      - run: for f in cloudlab scripts/linux/*.sh labs/*/*.sh; do bash -n "$f"; done
+
+  powershell:
+    name: PowerShell parse + PSScriptAnalyzer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Include *.ps1, *.psm1 -Recurse -File | Where-Object FullName -notmatch 'node_modules'
+          $bad = 0
+          foreach ($f in $files) {
+            $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            if ($errors) { $errors | ForEach-Object { Write-Host "$($f.Name): $($_.Message)" }; $bad++ }
+          }
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $issues = $files | ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Severity Error }
+          $issues | Format-Table -AutoSize
+          if ($bad -or $issues) { exit 1 }
+      - name: qcow2 -> VHD converter compiles (Windows PowerShell 5.1)
+        shell: powershell
+        run: Add-Type -Path scripts/windows/CloudLabNative.cs -ReferencedAssemblies System.IO.Compression
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm audit --audit-level=high
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          deny-licenses: GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later

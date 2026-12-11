@@ -1,0 +1,48 @@
+# Lesson 18 — two FRRouting pods peering with eBGP over the pod network.
+# Capabilities are scoped to each pod's own network namespace; nothing touches the host.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cl-bgp
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cl-quota
+  namespace: cl-bgp
+  labels: { cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
+spec:
+  hard: { pods: "4", limits.cpu: "1", limits.memory: 512Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-frr-cloud
+  namespace: cl-bgp
+  labels: { app: cl-frr, role: cloud, cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
+spec:
+  containers:
+    - name: frr
+      image: quay.io/frrouting/frr:10.2.1
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { cpu: 300m, memory: 192Mi }
+      securityContext:
+        capabilities: { add: ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"] }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cl-frr-onprem
+  namespace: cl-bgp
+  labels: { app: cl-frr, role: onprem, cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
+spec:
+  containers:
+    - name: frr
+      image: quay.io/frrouting/frr:10.2.1
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { cpu: 300m, memory: 192Mi }
+      securityContext:
+        capabilities: { add: ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"] }

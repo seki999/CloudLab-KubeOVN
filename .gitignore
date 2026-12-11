@@ -1,0 +1,35 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+crash.log
+*.tfvars
+!*.example.tfvars
+
+# Secrets / local config — never commit
+.env
+.env.*
+!.env.example
+kubeconfig
+*.kubeconfig
+apps/api/cloudlab.db
+apps/api/audit.log
+
+# Go
+apps/api/bin/
+
+# Playwright
+playwright-report/
+test-results/
+.claude/settings.local.json

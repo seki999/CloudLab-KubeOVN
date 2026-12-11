@@ -1,0 +1,8 @@
+# Shell scripts, YAML and sources must keep LF: they are copied into the Linux lab VM.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.bat text eol=crlf
+*.cs text eol=crlf
+*.png binary
+*.jpg binary

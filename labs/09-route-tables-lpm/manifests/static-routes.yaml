@@ -1,0 +1,18 @@
+# Lesson 9 — static routes on the Lesson 6 VPC. Next hops are illustrative addresses in
+# the management subnet; traffic to them is dropped unless a router pod exists there.
+apiVersion: kubeovn.io/v1
+kind: Vpc
+metadata:
+  name: cl-aws-tokyo
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+spec:
+  namespaces:
+    - cl-aws-public
+    - cl-aws-private
+  staticRoutes:
+    - cidr: 10.20.0.0/16
+      nextHopIP: 10.10.1.254
+      policy: policyDst
+    - cidr: 10.20.2.0/24
+      nextHopIP: 10.10.1.253
+      policy: policyDst

@@ -1,0 +1,44 @@
+#cloud-config
+# CloudLab-KubeOVN guest bootstrap (cloud-init NoCloud). Placeholders are filled in by
+# Install-CloudLab.ps1. No passwords: key-only SSH for the dedicated 'cloudlab' user.
+hostname: __HOSTNAME__
+preserve_hostname: false
+users:
+  - name: cloudlab
+    gecos: CloudLab lab user
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - __SSH_PUBLIC_KEY__
+ssh_pwauth: false
+disable_root: true
+growpart:
+  mode: auto
+  devices: ["/"]
+package_update: false
+write_files:
+  # Stable node address independent of the Default Switch DHCP lease. kubeadm,
+  # kubelet and the console tunnel use 192.168.254.10, so a new DHCP address after
+  # a Windows reboot does not break the cluster.
+  - path: /etc/systemd/network/10-cl0.netdev
+    content: |
+      [NetDev]
+      Name=cl0
+      Kind=dummy
+  - path: /etc/systemd/network/10-cl0.network
+    content: |
+      [Match]
+      Name=cl0
+      [Network]
+      Address=192.168.254.10/32
+  - path: /etc/ssh/sshd_config.d/60-cloudlab.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+runcmd:
+  - [systemctl, restart, systemd-networkd]
+  - [systemctl, reload, ssh]
+final_message: "CloudLab guest bootstrap finished after $UPTIME seconds"

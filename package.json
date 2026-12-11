@@ -1,0 +1,40 @@
+{
+  "name": "cloudlab-kubeovn",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CloudLab-KubeOVN — Multi-Cloud Infrastructure Learning Platform",
+  "license": "Apache-2.0",
+  "type": "module",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm -w apps/web run dev",
+    "build": "npm -w apps/web run build",
+    "preview": "npm -w apps/web run preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p packages/network-simulator/tsconfig.json && tsc -p packages/terraform-generator/tsconfig.json && npm -w apps/web run typecheck",
+    "lint": "eslint .",
+    "e2e": "playwright test",
+    "gen:examples": "tsx scripts/dev/generate-examples.ts",
+    "check:content": "vitest run apps/web/src/content"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.23.15",
+    "typescript": "~5.8",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47"
+  }
+}
