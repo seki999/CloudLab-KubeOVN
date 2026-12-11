@@ -38,6 +38,14 @@ if ($Restart) { $forward += '-Restart' }
 if (Request-ClElevation -ScriptPath $PSCommandPath -Arguments $forward -Reason 'Hyper-V features and VM management') { exit 0 }
 
 $log = Start-ClLog 'install'
+# Any terminating error is written to the log as well as the console, then stops the install.
+trap {
+  Write-ClLog ("FAILED: {0}" -f $_.Exception.Message) 'ERROR'
+  if ($_.InvocationInfo) { Write-ClLog ($_.InvocationInfo.PositionMessage -replace '\r?\n', ' | ') 'ERROR' }
+  if ($_.ScriptStackTrace) { Write-ClLog ($_.ScriptStackTrace -replace '\r?\n', ' | ') 'ERROR' }
+  Write-ClLog "Fix the problem and run Install-CloudLab.ps1 again; completed steps are skipped. Log: $log" 'ERROR'
+  break
+}
 $paths = Get-ClPaths
 $versions = Get-ClVersions
 $state = Get-ClState

@@ -12,7 +12,9 @@ param(
   [switch]$Json
 )
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'scripts\windows\CloudLab.psm1') -Force
+# Do not re-import (-Force) when the installer already loaded the module: that would reset the
+# module state of the running installer (log file, data paths).
+if (-not (Get-Module -Name CloudLab)) { Import-Module (Join-Path $PSScriptRoot 'scripts\windows\CloudLab.psm1') }
 
 function Get-ClEnvironmentReport {
   param([string]$ProfileName)
