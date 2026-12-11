@@ -48,7 +48,8 @@ cmd_doctor() {
   check "Kube-OVN is the only CNI" other_cni_absent
   check "CoreDNS available" kubectl -n kube-system rollout status deploy/coredns --timeout=5s
   check "console deployment available" kubectl -n cloudlab-system rollout status deploy/cloudlab-web --timeout=5s
-  check "console answers on ${CL_NODE_IP}:30080" curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/"
+  # kube-proxy may need a few seconds to program the NodePort after the rollout finishes.
+  check "console answers on ${CL_NODE_IP}:30080" curl -fsS -o /dev/null --retry 15 --retry-delay 2 --retry-connrefused --max-time 60 "http://${CL_NODE_IP}:30080/"
   if [ "${1:-}" = "--kubevirt" ]; then
     check "/dev/kvm present (nested virtualization)" test -c /dev/kvm
     check "CPU exposes vmx/svm" bash -c "grep -qE 'vmx|svm' /proc/cpuinfo"
