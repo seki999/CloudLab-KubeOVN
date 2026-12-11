@@ -44,6 +44,11 @@ if ($state.ContainsKey('tunnelPid') -and $state.tunnelPid) {
   $old = Get-Process -Id $state.tunnelPid -ErrorAction SilentlyContinue
   if ($old -and $old.ProcessName -eq 'ssh') { Stop-Process -Id $old.Id -Force }
 }
+$busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($busy) {
+  $owner = Get-Process -Id $busy.OwningProcess -ErrorAction SilentlyContinue
+  throw "Port $Port is already in use by $($owner.ProcessName) (PID $($busy.OwningProcess)). Close it or run Start-CloudLab.ps1 -Port <other>."
+}
 $sshArgs = @('-N', '-L', "127.0.0.1:${Port}:192.168.254.10:30080", '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30') + (Get-ClSshArgs $ip)
 $proc = Start-Process -FilePath 'ssh.exe' -ArgumentList $sshArgs -WindowStyle Hidden -PassThru
 $state.tunnelPid = $proc.Id; Save-ClState $state
@@ -54,6 +59,9 @@ for ($i = 0; $i -lt 30; $i++) {
   try { $r = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 5; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { }
   Start-Sleep -Seconds 1
 }
+if ($proc.HasExited) { throw "The SSH tunnel exited (code $($proc.ExitCode)). Check the log: $((Get-ClPaths).Logs)" }
 if (-not $ok) { throw "Console tunnel did not respond at $url. Check the log: $((Get-ClPaths).Logs)" }
 Write-ClLog "CloudLab console: $url (loopback only)" 'OK'
-if (-not $NoBrowser) { Start-Process $url }
+# explorer.exe hands the URL to the user's normal (non-elevated) desktop session, so the browser
+# never runs as administrator even when this script was elevated.
+if (-not $NoBrowser) { Start-Process -FilePath 'explorer.exe' -ArgumentList $url }
