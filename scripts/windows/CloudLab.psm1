@@ -43,7 +43,29 @@ function Get-ClVersions {
   $map
 }
 
+# A single click in a console window with QuickEdit enabled starts a text selection and
+# freezes the script at its next output line until Esc is pressed. CloudLab scripts run for
+# many minutes, so QuickEdit is turned off for this console window only (not the default).
+function Disable-ClQuickEdit {
+  try {
+    if (-not ('CloudLab.ConsoleMode' -as [type])) {
+      Add-Type -Namespace CloudLab -Name ConsoleMode -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true)] public static extern System.IntPtr GetStdHandle(int nStdHandle);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool GetConsoleMode(System.IntPtr h, out uint mode);
+[DllImport("kernel32.dll", SetLastError = true)] public static extern bool SetConsoleMode(System.IntPtr h, uint mode);
+'@
+    }
+    $h = [CloudLab.ConsoleMode]::GetStdHandle(-10)   # STD_INPUT_HANDLE
+    $mode = [uint32]0
+    if ([CloudLab.ConsoleMode]::GetConsoleMode($h, [ref]$mode)) {
+      # clear ENABLE_QUICK_EDIT_MODE (0x40), keep ENABLE_EXTENDED_FLAGS (0x80) so it applies
+      $null = [CloudLab.ConsoleMode]::SetConsoleMode($h, (($mode -band (-bnot [uint32]0x40)) -bor [uint32]0x80))
+    }
+  } catch { }  # not a console (ISE, redirected): nothing to do
+}
+
 function Start-ClLog([string]$Name) {
+  Disable-ClQuickEdit
   New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
   $script:LogFile = Join-Path $script:LogDir ("{0}-{1}.log" -f $Name, (Get-Date -Format 'yyyyMMdd-HHmmss'))
   Write-ClLog "Log file: $script:LogFile"
