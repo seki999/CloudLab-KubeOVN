@@ -55,7 +55,23 @@ function Write-ClLog {
   $line = '{0} [{1}] {2}' -f (Get-Date -Format 'HH:mm:ss'), $Level, $Message
   $color = @{ INFO = 'Gray'; OK = 'Green'; WARN = 'Yellow'; ERROR = 'Red'; STEP = 'Cyan' }[$Level]
   Write-Host $line -ForegroundColor $color
-  if ($script:LogFile) { Add-Content -LiteralPath $script:LogFile -Value $line -Encoding UTF8 }
+  if ($script:LogFile) {
+    # The log is a side channel: a reader (editor, tail, antivirus) holding the file briefly
+    # must never abort an install. Open with shared read/write, retry, then give up quietly.
+    for ($try = 1; $try -le 5; $try++) {
+      try {
+        $fs = [IO.File]::Open($script:LogFile, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::ReadWrite)
+        try {
+          $bytes = [Text.Encoding]::UTF8.GetBytes($line + "`r`n")
+          $fs.Write($bytes, 0, $bytes.Length)
+        } finally { $fs.Dispose() }
+        break
+      } catch {
+        if ($try -eq 5) { Write-Host '  (could not write this line to the log file; continuing)' -ForegroundColor DarkGray }
+        else { Start-Sleep -Milliseconds (100 * $try) }
+      }
+    }
+  }
 }
 
 function Get-ClState {
