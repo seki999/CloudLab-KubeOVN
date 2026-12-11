@@ -29,6 +29,12 @@ check() { # label command...
   if "$@" >/dev/null 2>&1; then printf '  [OK]   %s\n' "$label"; else printf '  [FAIL] %s\n' "$label"; failures=$((failures + 1)); fi
 }
 
+other_cni_absent() { # fails if another CNI config exists or /etc/cni/net.d cannot be read
+  local out
+  out="$(sudo -n find /etc/cni/net.d -maxdepth 1 -type f \( -name '*.conf' -o -name '*.conflist' -o -name '*.json' \) ! -name '*kube-ovn*')" || return 1
+  [ -z "$out" ]
+}
+
 cmd_doctor() {
   failures=0
   echo "CloudLab doctor (read-only)"
@@ -39,7 +45,7 @@ cmd_doctor() {
   check "kube-ovn-controller available" kubectl -n kube-system rollout status deploy/kube-ovn-controller --timeout=5s
   check "kube-ovn-cni daemonset ready" kubectl -n kube-system rollout status ds/kube-ovn-cni --timeout=5s
   check "default VPC ovn-cluster" kubectl get vpc ovn-cluster
-  check "Kube-OVN is the only CNI" bash -c "[ -z \"\$(find /etc/cni/net.d -maxdepth 1 -type f ! -name '*kube-ovn*' 2>/dev/null)\" ]"
+  check "Kube-OVN is the only CNI" other_cni_absent
   check "CoreDNS available" kubectl -n kube-system rollout status deploy/coredns --timeout=5s
   check "console deployment available" kubectl -n cloudlab-system rollout status deploy/cloudlab-web --timeout=5s
   check "console answers on ${CL_NODE_IP}:30080" curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/"

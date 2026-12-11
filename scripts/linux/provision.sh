@@ -143,7 +143,7 @@ fi
 
 # ------------------------------------------------------------------ kube-ovn
 if step kube-ovn "Kube-OVN ${KUBEOVN_VERSION} as the only CNI"; then
-  others="$(find /etc/cni/net.d -maxdepth 1 -type f ! -name '*kube-ovn*' 2>/dev/null || true)"
+  others="$(find /etc/cni/net.d -maxdepth 1 -type f \( -name '*.conf' -o -name '*.conflist' -o -name '*.json' \) ! -name '*kube-ovn*' 2>/dev/null || true)"
   [ -z "$others" ] || cl_die "another CNI configuration exists ($others). CloudLab installs Kube-OVN only on a fresh dedicated cluster."
   tmp="$(mktemp -d)"
   curl -fsSL -o "$tmp/install.sh" "https://raw.githubusercontent.com/kubeovn/kube-ovn/${KUBEOVN_VERSION}/dist/images/install.sh"
