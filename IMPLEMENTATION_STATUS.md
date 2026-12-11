@@ -13,20 +13,37 @@ environment · ⏳ not implemented. Nothing below is marked ✅ without an autom
 | 30 lessons with all 12 required sections, ≥3 quiz questions, glossary, references | ✅ | `apps/web/src/content/content.test.ts` |
 | 30 troubleshooting scenarios: 16 simulated faults fail when injected and pass when repaired; 14 diagnosis scenarios with outputs labelled SAMPLE | ✅ | `content.test.ts` |
 | Web console: typecheck, lint, production build | ✅ | `npm run typecheck`, `npm run lint`, `npm run build` |
-| E2E smoke (home, lessons, Packet Journey, lab verify, troubleshooting, Terraform Studio, no fake metrics) | ✅ | `npx playwright test` (8 tests, Chromium) |
-| qcow2 → fixed VHD converter | ✅ (synthetic image) | byte-exact output and valid VHD footer checksum on a synthetic qcow2 with plain, compressed and unallocated clusters |
+| E2E smoke (home, lessons, Packet Journey, lab verify, troubleshooting, Terraform Studio, topology, all main routes, no fake metrics) | ✅ | `npx playwright test` (10 tests, Chromium) |
+| qcow2 → fixed VHD converter | ✅ | byte-exact on a synthetic qcow2; converted the real Ubuntu 24.04 cloud image, accepted by `Convert-VHD`, VM booted from it (2026-12-12) |
 | PowerShell scripts parse; Check-Environment.ps1 runs | ✅ | Parser check; ran on Windows 11 Pro (read-only) |
+
+## First real install — Windows 11 Pro 26300, Hyper-V, profile Standard (2026-12-12)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| Install-CloudLab.ps1 steps preflight → hyperv → hvadmins → sshkey → image → disk → seed → vm → boot → sync → provision | ✅ | Logs in `%LOCALAPPDATA%\CloudLab\logs`; resumed correctly across 5 runs (completed steps skipped) |
+| Ubuntu image download + SHA256SUMS check | ✅ | `SHA256 verified: 04e8f246…` |
+| Gen2 VM + Secure Boot (MicrosoftUEFICertificateAuthority) + NoCloud seed ISO + cloud-init | ✅ | cloud-init `status: done`; key-only SSH works; stable address `192.168.254.10/32` on `cl0` |
+| provision.sh: containerd 2.2.1, Kubernetes **v1.34.13** (kubeadm), Helm v3.17.3, **Kube-OVN v1.17.0**, local-path v0.0.31 | ✅ | node `Ready`; this pinned Kubernetes/Kube-OVN pair works on a single node (one install, not a compatibility matrix) |
+| `cloudlab doctor` | ✅ | all 11 checks passed (API, node, kube-ovn-controller, kube-ovn-cni, VPC `ovn-cluster`, only CNI, CoreDNS, console) |
+| In-cluster console build Job + NodePort 30080 bound to 192.168.254.10 + SSH tunnel on 127.0.0.1:18080 | ✅ | build Job completed in 26 s; console loads at http://127.0.0.1:18080; listener is loopback-only |
+| Lesson 5 LIVE verify.sh | ✅ | `PASS: Kube-OVN healthy and is the only CNI` |
+
+Bugs found and fixed during this install: module re-import reset installer state; a log reader could abort the
+install; ssh stderr notices were fatal under Windows PowerShell 5.1; Windows tar dropped exec bits; the
+`.kubernetes-cni-keep` placeholder was mistaken for a foreign CNI; the doctor CNI check silently passed without
+root; NodePort check raced kube-proxy; console QuickEdit froze the installer window (now disabled per window).
+
 
 ## Written but NOT verified in a real environment
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Install-CloudLab.ps1 end to end (Hyper-V enable, image download, VHDX, VM, cloud-init, provisioning) | 🟡 | Hyper-V was not enabled on the development machine and enabling it needs a reboot and the owner's consent. `Convert-VHD` on the converter output, Secure Boot with the Ubuntu image and the seed ISO are untested. |
-| Start / Stop / Update / Uninstall scripts | 🟡 | Parse-checked only |
-| scripts/linux/provision.sh, `cloudlab` CLI | 🟡 | `bash -n` only (ShellCheck runs in CI). Never executed on Ubuntu. |
-| Pinned versions (Kubernetes v1.34, Kube-OVN v1.17.0, Helm v3.17.3, ...) | 🟡 | Not confirmed by an install. Kube-OVN v1.17 Kubernetes compatibility could not be confirmed from published docs. |
-| LIVE manifests and verify.sh for lessons 2, 4, 5, 6, 9, 11, 16, 18, 21 | 🟡 | Written against the Kube-OVN CRD reference; not applied to a cluster |
-| In-cluster console build (Job) and serving (NodePort via SSH tunnel) | 🟡 | Not run |
+| Install-CloudLab.ps1 final steps `verify` → `shortcut` → automatic Start-CloudLab in one uninterrupted run | 🟡 | The same checks passed when run manually, but the last installer run froze (QuickEdit) before reaching them; a clean single run is still to be observed |
+| Start / Stop / Update / Uninstall scripts | 🟡 | Parse-checked only; the tunnel they open was verified manually with the same ssh options |
+| `cloudlab lab start/verify/stop/cleanup` | 🟡 | `lab list` and lesson 5 verify ran; other lab subcommands not yet exercised |
+| Pinned optional versions (KubeVirt v1.6.0, ingress-nginx chart 4.12.1) | 🟡 | Not installed yet (on-demand per lesson) |
+| LIVE manifests and verify.sh for lessons 2, 4, 6, 9, 11, 16, 18, 21 | 🟡 | Written against the Kube-OVN CRD reference; not yet applied to the cluster (lesson 5 verified) |
 
 ## Not implemented
 
@@ -36,5 +53,5 @@ environment · ⏳ not implemented. Nothing below is marked ✅ without an autom
 | Real fault injection, VPC NAT gateway labs, automated APISIX/Knative/Prometheus installs | ⏳ Phase 3–4 |
 | 3D topology, capstone device simulator, AI tutor | ⏳ Phase 5 (UI shows them as planned/disabled) |
 | Lesson translations (en/ja); UI is translated | ⏳ |
-| Multi-node lab cluster | ⏳ |
+| Multi-node lab cluster; other Windows builds / AMD CPUs / Lite and Full profiles | ⏳ only one machine and profile tested |
 | Go tests in CI | ⏳ no Go code yet |
