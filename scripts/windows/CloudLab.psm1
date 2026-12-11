@@ -159,15 +159,28 @@ function Get-ClSshArgs([string]$HostName) {
   $p = Get-ClPaths
   $key = Join-Path $p.Ssh 'id_ed25519'
   $known = Join-Path $p.Ssh 'known_hosts'
-  @('-i', $key, '-o', "UserKnownHostsFile=$known", '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes', "cloudlab@$HostName")
+  @('-i', $key, '-o', "UserKnownHostsFile=$known", '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR', "cloudlab@$HostName")
 }
 
 function Invoke-ClSsh {
   param([string]$HostName, [string]$Command, [switch]$PassThru)
   $sshArgs = (Get-ClSshArgs $HostName) + @($Command)
-  if ($PassThru) { return (& ssh.exe @sshArgs 2>&1) }
-  & ssh.exe @sshArgs 2>&1 | ForEach-Object { Write-ClLog ("  vm> {0}" -f $_) }
-  if ($LASTEXITCODE -ne 0) { throw "Remote command failed (exit $LASTEXITCODE): $Command" }
+  # Windows PowerShell 5.1 turns every stderr line of a native command redirected with 2>&1
+  # into an ErrorRecord, which is terminating under ErrorActionPreference=Stop. ssh writes
+  # harmless notices to stderr, so run it with Continue and judge success by the exit code.
+  $eap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    if ($PassThru) {
+      $lines = @(& ssh.exe @sshArgs 2>&1 | ForEach-Object { "$_" })
+    } else {
+      # Stream: long provisioning runs show real progress line by line.
+      & ssh.exe @sshArgs 2>&1 | ForEach-Object { Write-ClLog ("  vm> {0}" -f "$_") }
+    }
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $eap }
+  if ($PassThru) { return $lines }
+  if ($code -ne 0) { throw "Remote command failed (exit $code): $Command" }
 }
 
 # Finds the VM's IPv4 address (Hyper-V KVP data first, then Default Switch DNS name).

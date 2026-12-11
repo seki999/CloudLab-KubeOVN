@@ -242,10 +242,10 @@ Invoke-ClStep $state 'sync' 'Copying CloudLab sources into the VM' -Always {
       apps packages labs scripts infrastructure package.json package-lock.json tsconfig.base.json cloudlab
     if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
   } finally { Pop-Location }
-  $scpArgs = @('-i', (Join-Path $paths.Ssh 'id_ed25519'), '-o', "UserKnownHostsFile=$(Join-Path $paths.Ssh 'known_hosts')", '-o', 'StrictHostKeyChecking=accept-new', '-o', 'BatchMode=yes', $tarball, "cloudlab@${ip}:/tmp/cloudlab-src.tar.gz")
+  $scpArgs = @('-i', (Join-Path $paths.Ssh 'id_ed25519'), '-o', "UserKnownHostsFile=$(Join-Path $paths.Ssh 'known_hosts')", '-o', 'StrictHostKeyChecking=accept-new', '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR', $tarball, "cloudlab@${ip}:/tmp/cloudlab-src.tar.gz")
   & scp.exe @scpArgs
   if ($LASTEXITCODE -ne 0) { throw 'scp failed' }
-  Invoke-ClSsh -HostName $ip -Command 'sudo mkdir -p /opt/cloudlab/src && sudo tar -xzf /tmp/cloudlab-src.tar.gz -C /opt/cloudlab/src && sudo chown -R cloudlab: /opt/cloudlab && rm -f /tmp/cloudlab-src.tar.gz && sudo ln -sf /opt/cloudlab/src/cloudlab /usr/local/bin/cloudlab'
+  Invoke-ClSsh -HostName $ip -Command 'sudo mkdir -p /opt/cloudlab/src && sudo tar -xzf /tmp/cloudlab-src.tar.gz -C /opt/cloudlab/src && sudo chown -R cloudlab: /opt/cloudlab && chmod +x /opt/cloudlab/src/cloudlab && find /opt/cloudlab/src/scripts /opt/cloudlab/src/labs -name ''*.sh'' -exec chmod +x {} + && rm -f /tmp/cloudlab-src.tar.gz && sudo ln -sf /opt/cloudlab/src/cloudlab /usr/local/bin/cloudlab'
   Remove-Item -LiteralPath $tarball -Force
 }
 
