@@ -181,6 +181,27 @@ if ! kubectl -n cloudlab-system wait --for=condition=complete job/cloudlab-web-b
   kubectl -n cloudlab-system logs job/cloudlab-web-build --tail=80 || true
   cl_die "frontend build failed"
 fi
+# ------------------------------------------------------------------ LIVE LAB API (always reconciled)
+step api "CloudLab LIVE LAB API (build + run)" always || true
+install -d -o 1000 -g 1000 -m 0755 /opt/cloudlab/api /var/cache/cloudlab/go
+install -d -o 65532 -g 65532 -m 0750 /var/lib/cloudlab/api /var/log/cloudlab/api
+touch /var/log/cloudlab/api/audit.log && chown 65532:65532 /var/log/cloudlab/api/audit.log && chmod 0640 /var/log/cloudlab/api/audit.log
+chattr +a /var/log/cloudlab/api/audit.log 2>/dev/null || cl_warn "could not make api audit.log append-only (chattr +a)"
+api_version="src-$(cd "$CL_SRC/services/api" && find . -type f \( -name '*.go' -o -name 'go.*' \) | LC_ALL=C sort | xargs cat | sha256sum | cut -c1-12)"
+kubectl apply -f "$CL_SRC/infrastructure/cloudlab-system/api-rbac.yaml"
+kubectl -n cloudlab-system delete job cloudlab-api-build --ignore-not-found
+sed -e "s#__GO_BUILD_IMAGE__#${GO_BUILD_IMAGE}#" -e "s#__API_VERSION__#${api_version}#" \
+  "$CL_SRC/infrastructure/cloudlab-system/api-build-job.yaml" | kubectl apply -f -
+cl_log "Building the LIVE LAB API inside the cluster (go build, modules verified against go.sum)"
+if ! kubectl -n cloudlab-system wait --for=condition=complete job/cloudlab-api-build --timeout=900s; then
+  kubectl -n cloudlab-system logs job/cloudlab-api-build --tail=80 || true
+  cl_die "API build failed"
+fi
+sed -e "s#__API_RUN_IMAGE__#${API_RUN_IMAGE}#" -e "s#__KUBEOVN_JOIN_CIDR__#${KUBEOVN_JOIN_CIDR}#" \
+  "$CL_SRC/infrastructure/cloudlab-system/api.yaml" | kubectl apply -f -
+kubectl -n cloudlab-system rollout restart deploy/cloudlab-api
+kubectl -n cloudlab-system rollout status deploy/cloudlab-api --timeout=300s
+
 sed "s#__WEB_SERVE_IMAGE__#${WEB_SERVE_IMAGE}#" "$CL_SRC/infrastructure/cloudlab-system/web.yaml" | kubectl apply -f -
 kubectl -n cloudlab-system rollout restart deploy/cloudlab-web
 kubectl -n cloudlab-system rollout status deploy/cloudlab-web --timeout=300s
@@ -192,4 +213,4 @@ KUBERNETES=$(kubectl version -o json | jq -r .serverVersion.gitVersion)
 KUBEOVN=$KUBEOVN_VERSION
 INSTALLED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 INSTALLED
-cl_ok "Provisioning complete. Backend API (LIVE LAB, Phase 2) is not implemented yet and was not deployed."
+cl_ok "Provisioning complete. Console and LIVE LAB API are running (reach them through Start-CloudLab on Windows)."

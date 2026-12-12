@@ -11,8 +11,8 @@ Learn AWS / OCI / Azure / GCP networking and cloud-native infrastructure locally
 | Mode | What it is | Status |
 | --- | --- | --- |
 | A. Browser simulation | GitHub Pages or `npm run dev`. A TypeScript engine computes routing, security groups, NACLs, NAT and packet paths. Marked **SIMULATION** | ✅ Implemented (Phase 1) |
-| B. Local live lab | One-click Windows install of a Hyper-V VM + kubeadm + Kube-OVN; lesson manifests and the `cloudlab` CLI act on real resources. Marked **LIVE LAB** | 🟡 Scripts and manifests written, **not yet verified end-to-end on real hardware**; Go backend API not implemented |
-| C. Hybrid | Design in the browser → Plan / Diff → confirm → Apply → Verify → Rollback / Destroy | ⏳ Phase 2 (needs the backend) |
+| B. Local live lab | One-click Windows install of a Hyper-V VM + kubeadm + Kube-OVN; the LIVE LAB console (Go backend) shows real cluster state; lesson manifests and the `cloudlab` CLI act on real resources. Marked **LIVE LAB** | ✅ Installed and verified on one Windows 11 machine (all 9 LIVE lessons pass); other hardware untested |
+| C. Hybrid | Browser design / lesson manifests → Plan (server dry run + field diff) → confirmation code → Apply → readiness checks → Rollback / Destroy | ✅ Verified on the real cluster (calls the Kubernetes API directly; does not run `terraform`) |
 
 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) is the source of truth for what works.
 

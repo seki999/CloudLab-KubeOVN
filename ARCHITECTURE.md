@@ -21,7 +21,7 @@ cloudlab                      Bash CLI used inside the lab VM
 tests/e2e/                    Playwright smoke tests against the production build
 ```
 
-`apps/api` (Go, client-go) is **not created yet**; it is Phase 2.
+`services/api` (Go 1.25+, client-go v0.34.13) is the LIVE LAB backend; it is not an npm workspace.
 
 ## Browser mode (A)
 
@@ -58,11 +58,35 @@ browser http://127.0.0.1:18080                 console built in-cluster by a Job
 - Lab objects carry `cloudlab.io/managed=true` and `cloudlab.io/lab=lessonNN`; cleanup selects by
   label only. ResourceQuotas bound CPU, memory and pod counts per lab namespace.
 
-## Hybrid mode (C, planned)
+## LIVE LAB API and hybrid mode (C)
 
-A Go backend bound to 127.0.0.1 will expose a narrow, typed API (no shell): diff topology vs cluster,
-show the plan, require explicit confirmation, apply with a restricted ServiceAccount, write an audit log,
-verify, roll back. Terraform apply/destroy will only accept a plan file that was shown to the user.
+```text
+browser http://127.0.0.1:18080/#/live
+  └─ same origin /api/ ─> nginx (cloudlab-web, refuses foreign Host names: DNS rebinding)
+                            └─ ClusterIP cloudlab-api:8787 (NetworkPolicy: only cloudlab-web + kubelet)
+                                 └─ client-go, ServiceAccount cloudlab-system/cloudlab-api
+                                      └─ API server: RBAC (kinds) + ValidatingAdmissionPolicy (scope)
+```
+
+- **Built in-cluster** by a Job (`golang` image pinned in `versions.env`, modules verified against
+  `go.sum`), run from a hostPath binary on a distroless static image as UID 65532, read-only root FS.
+- **Endpoints** (no shell, no generic proxy): `GET health|state|labs|executions|audit`,
+  `POST plans` (`apply` from a lesson number or a manifest, `destroy` by lab label, `rollback` of an
+  execution), `GET plans/{id}`, `POST plans/{id}/execute` with the plan's confirmation code.
+- **Plan**: manifests pass `internal/guard` (kind allowlist, `cl-*` names/namespaces, ownership labels
+  stamped, pod rules: limits required, no host namespaces/hostPath/privileged/hostPort, capability
+  allowlist, ClusterIP services only, size/object/pod caps), then a server-side apply **dry run** per
+  object; the diff is live object vs dry-run result. Objects that exist without
+  `cloudlab.io/managed=true` block the plan.
+- **Execute**: one at a time (lock → HTTP 423), code must match, plan must be pending and unexpired,
+  and every object must still have the planned resourceVersion (else 409 "stale plan", the same idea as
+  Terraform's saved-plan check). An audit record is written before any change; snapshots of every
+  changed/deleted object are persisted (`/var/lib/cloudlab/api`) so **rollback** works after restarts.
+  Afterwards Pods, Deployments and Subnets are polled until Ready (bounded).
+- **Destroy** selects `cloudlab.io/managed=true,cloudlab.io/lab=<lab>,cloudlab.io/system!=true` and
+  deletes with a UID precondition. Lesson `verify.sh` scripts stay in the CLI (`cloudlab lab verify`).
+- Hybrid mode sends the Kube-OVN YAML that Terraform Studio generates from the browser topology through
+  the same plan/confirm path. It uses server-side apply, **not** `terraform plan/apply`.
 
 ## Key decisions
 

@@ -19,6 +19,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/packet', name: 'packet', component: () => import('./views/PacketJourneyView.vue') },
   { path: '/troubleshooting', name: 'troubleshooting', component: () => import('./views/TroubleshootingView.vue') },
   { path: '/troubleshooting/:id', name: 'scenario', component: () => import('./views/ScenarioView.vue'), props: true },
+  { path: '/live', name: 'live', component: () => import('./views/LiveLabView.vue') },
   { path: '/terraform', name: 'terraform', component: () => import('./views/TerraformStudioView.vue') },
   { path: '/mapping', name: 'mapping', component: () => import('./views/ServiceMappingView.vue') },
   { path: '/osi', name: 'osi', component: () => import('./views/OsiView.vue') },

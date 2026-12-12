@@ -7,6 +7,10 @@
 | Kubernetes, kubeadm | Apache-2.0 | Lab cluster |
 | containerd | Apache-2.0 | Container runtime |
 | Helm | Apache-2.0 | Optional component installs |
+| Go toolchain (golang image) | BSD-3-Clause | Builds the LIVE LAB API inside the cluster (not shipped) |
+| k8s.io/client-go, k8s.io/apimachinery | Apache-2.0 | Linked into the LIVE LAB API |
+| sigs.k8s.io/yaml | MIT / BSD-3-Clause | Linked into the LIVE LAB API |
+| distroless static (gcr.io/distroless) | Apache-2.0 | Base image that runs the LIVE LAB API binary |
 | local-path-provisioner | Apache-2.0 | PVCs for lessons |
 | FRRouting | GPL-2.0-or-later | Container image in lesson 18 (not linked into CloudLab code) |
 | WireGuard tools | GPL-2.0 | Alpine package inside lesson 21 pods |

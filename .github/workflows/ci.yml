@@ -60,6 +60,24 @@ jobs:
             echo "::endgroup::"
           done
 
+  api:
+    name: Go API (vet, gofmt, test -race, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go test -race -cover ./...
+      - run: CGO_ENABLED=0 go build -trimpath -o /tmp/cloudlab-api ./cmd/cloudlab-api
+
   yaml:
     name: YAML lint + Kubernetes schema
     runs-on: ubuntu-latest

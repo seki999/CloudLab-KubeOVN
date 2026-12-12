@@ -11,8 +11,8 @@
 | 模式 | 说明 | 状态 |
 | --- | --- | --- |
 | A. 浏览器模拟 | GitHub Pages / 本地 `npm run dev`。网络模拟引擎在浏览器中计算路由、安全组、NACL、NAT 与数据包路径，界面标记 **SIMULATION** | ✅ Phase 1 已实现 |
-| B. 本地真实实验 | Windows 一键安装 Hyper-V 虚拟机 + kubeadm + Kube-OVN，课程清单与 `cloudlab` CLI 操作真实资源，标记 **LIVE LAB** | 🟡 安装脚本与实验清单已编写，**尚未在真实环境端到端验证**；后端 API（Go）未实现 |
-| C. 混合 | 浏览器设计 → Plan / Diff → 确认 → Apply → Verify → Rollback / Destroy | ⏳ Phase 2（依赖后端） |
+| B. 本地真实实验 | Windows 一键安装 Hyper-V 虚拟机 + kubeadm + Kube-OVN；LIVE LAB 控制台（Go 后端）实时显示集群状态，课程清单与 `cloudlab` CLI 操作真实资源，标记 **LIVE LAB** | ✅ 已在一台 Windows 11 真机上安装并验证（9 节 LIVE 课程通过）；其他机型未测试 |
+| C. 混合 | 浏览器设计 / 课程清单 → Plan（服务端 dry-run + 逐字段 Diff）→ 输入确认码 → Apply → 就绪检查 → Rollback / Destroy | ✅ 已在真实集群上验证（直接调用 Kubernetes API，不运行 `terraform` 命令） |
 
 当前完成情况以 [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) 为准。
 

@@ -13,7 +13,8 @@ environment · ⏳ not implemented. Nothing below is marked ✅ without an autom
 | 30 lessons with all 12 required sections, ≥3 quiz questions, glossary, references | ✅ | `apps/web/src/content/content.test.ts` |
 | 30 troubleshooting scenarios: 16 simulated faults fail when injected and pass when repaired; 14 diagnosis scenarios with outputs labelled SAMPLE | ✅ | `content.test.ts` |
 | Web console: typecheck, lint, production build | ✅ | `npm run typecheck`, `npm run lint`, `npm run build` |
-| E2E smoke (home, lessons, Packet Journey, lab verify, troubleshooting, Terraform Studio, topology, all main routes, no fake metrics) | ✅ | `npx playwright test` (10 tests, Chromium) |
+| E2E smoke (home, lessons, Packet Journey, lab verify, troubleshooting, Terraform Studio, topology, all main routes, no fake metrics, LIVE LAB page shows no data without a backend) | ✅ | `npx playwright test` (12 tests, Chromium) |
+| LIVE LAB API (Go): guard rules, diff/rollback cleaning, plan → confirm → execute → rollback, stale/expired/replayed plans, lock, destroy by label only, persistence across restart, request protections (DNS rebinding, Origin, CSRF header, unknown fields, no exec endpoint), kube-context refusal, every lesson manifest and the generated Studio manifest pass the guard | ✅ | `go test ./...` in `services/api` (CI job `api` adds `-race`); `liveApi.test.ts` (vitest) |
 | qcow2 → fixed VHD converter | ✅ | byte-exact on a synthetic qcow2; converted the real Ubuntu 24.04 cloud image, accepted by `Convert-VHD`, VM booted from it (2026-12-12) |
 | PowerShell scripts parse; Check-Environment.ps1 runs | ✅ | Parser check; ran on Windows 11 Pro (read-only) |
 
@@ -46,6 +47,25 @@ whose SSH port answers is used). Lesson run: Pods raced the namespace→subnet b
 deleted by file instead of by label.
 
 
+## LIVE LAB API — Phase 2 (2026-12-12, same machine and cluster)
+
+| Area | Status | Evidence |
+| --- | --- | --- |
+| In-cluster build (golang:1.27.5-alpine, `go mod verify`) and deployment via `provision.sh` (step `api`) | ✅ | provision re-run 3× on the installed VM, exit 0; `cloudlab doctor` adds 2 API checks, all pass |
+| `GET /state` shows real data | ✅ | node `cloudlab` v1.34.13, Kube-OVN v1.17.0, VPCs/subnets with live IP usage (e.g. `ovn-default 6/65533`), lab pods with their real IPs |
+| ValidatingAdmissionPolicy `cloudlab-api-guard` | ✅ | impersonating the ServiceAccount: namespace `prod-db`, ConfigMap in kube-system, deleting `cloudlab-web`, deleting VPC `ovn-cluster`, unlabelled `cl-x`, system-labelled `cl-x` all denied; Secrets and ClusterRoles forbidden by RBAC; labelled `cl-x` allowed (server dry runs) |
+| Lesson 6 through the API: plan → wrong code refused → execute → readiness checks → `cloudlab lab verify 6` PASS → replay refused | ✅ | pods Ready at 10.10.1.2 / 10.10.2.2 |
+| Stale plan | ✅ | VPC annotated after planning → execute refused with HTTP 409 naming the object |
+| Update + rollback (lesson 9 on lesson 6's VPC) | ✅ | diff showed only `spec.staticRoutes`; verify 9 PASS; rollback removed both routes from OVN (`lr-route-list`); second rollback refused |
+| Destroy by label + rollback of the destroy after an API restart | ✅ | 7 objects deleted, platform healthy; restored from snapshots, `verify 6` PASS again |
+| Hybrid mode from the browser (Terraform Studio topology → LIVE LAB page) | ✅ | 44-object plan passed server dry run; executed with the code in the UI; 10 subnets Ready, 10 pods Ready at the planned IPs (10.10.1.10 … 10.40.2.10); destroyed by label from the UI (44 items) |
+| Request protections on the real proxy | ✅ | foreign Host → 421 (nginx); POST without `X-CloudLab-Request` → 403 |
+
+Bugs found on the real cluster and fixed: the API rejected the VM-internal Host the doctor uses; Kube-OVN
+v1.17 names the resource `security-groups`; the admission policy errored on cluster-scoped requests
+(no `namespace` key) and, failing closed, blocked legitimate lab objects; Studio pods need
+`NET_BIND_SERVICE`; the audit panel lost history on restart (now reloaded from the file).
+
 ## Written but NOT verified in a real environment
 
 | Area | Status | Notes |
@@ -56,14 +76,16 @@ deleted by file instead of by label.
 | Update-CloudLab.ps1 / Uninstall-CloudLab.ps1 | 🟡 | Parse-checked only |
 | Pinned optional versions (KubeVirt v1.6.0, ingress-nginx chart 4.12.1) | 🟡 | Not installed yet (on-demand per lesson) |
 | Lessons 22 (ingress-nginx) and 28 (KubeVirt) optional-component installs via `cloudlab lab start` | 🟡 | Not run |
+| LIVE LAB API on a **fresh** install (provision step `api` in the first run) | 🟡 | Verified by re-running provision on the installed VM, not yet in a from-scratch install |
 
 ## Not implemented
 
 | Area | Status |
 | --- | --- |
-| Go backend API (Mode B live state, Mode C plan/apply/rollback), LIVE LAB badges with real data | ⏳ Phase 2 (Go is not installed on the development machine) |
+| `terraform plan/apply` driven by the backend (the API applies Kube-OVN YAML with server-side apply instead) | ⏳ |
+| Live diagnostics in Packet Journey (predefined ping / traceroute / tcpdump through the API) | ⏳ |
+| Lesson `verify.sh` through the API (still `cloudlab lab verify` in the VM) | ⏳ |
 | Real fault injection, VPC NAT gateway labs, automated APISIX/Knative/Prometheus installs | ⏳ Phase 3–4 |
 | 3D topology, capstone device simulator, AI tutor | ⏳ Phase 5 (UI shows them as planned/disabled) |
 | Lesson translations (en/ja); UI is translated | ⏳ |
 | Multi-node lab cluster; other Windows builds / AMD CPUs / Lite and Full profiles | ⏳ only one machine and profile tested |
-| Go tests in CI | ⏳ no Go code yet |

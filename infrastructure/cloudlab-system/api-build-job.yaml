@@ -1,0 +1,53 @@
+# Builds the LIVE LAB API from /opt/cloudlab/src/services/api inside the lab cluster,
+# so neither Windows nor the VM needs a Go toolchain. Modules are verified against
+# go.sum. Output: /opt/cloudlab/api/cloudlab-api (run by api.yaml).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cloudlab-api-build
+  namespace: cloudlab-system
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true" }
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: { app: cloudlab-api-build, cloudlab.io/managed: "true" }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext: { runAsUser: 1000, runAsGroup: 1000, runAsNonRoot: true }
+      containers:
+        - name: build
+          image: __GO_BUILD_IMAGE__
+          workingDir: /src/services/api
+          env:
+            - { name: CGO_ENABLED, value: "0" }
+            - { name: GOFLAGS, value: "-mod=readonly" }
+            - { name: GOTOOLCHAIN, value: local }
+            - { name: GOMODCACHE, value: /cache/mod }
+            - { name: GOCACHE, value: /cache/build }
+            - { name: API_VERSION, value: __API_VERSION__ }
+          command:
+            - sh
+            - -c
+            - >-
+              go mod verify &&
+              go build -trimpath -ldflags "-s -w -X github.com/seki999/CloudLab-KubeOVN/services/api/internal/server.Version=$API_VERSION"
+              -o /out/cloudlab-api.new ./cmd/cloudlab-api &&
+              mv /out/cloudlab-api.new /out/cloudlab-api && /out/cloudlab-api -version
+          resources:
+            requests: { cpu: 500m, memory: 512Mi }
+            limits: { cpu: "2", memory: 1536Mi }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: src, mountPath: /src, readOnly: true }
+            - { name: out, mountPath: /out }
+            - { name: cache, mountPath: /cache }
+      volumes:
+        - name: src
+          hostPath: { path: /opt/cloudlab/src, type: Directory }
+        - name: out
+          hostPath: { path: /opt/cloudlab/api, type: Directory }
+        - name: cache
+          hostPath: { path: /var/cache/cloudlab/go, type: Directory }

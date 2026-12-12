@@ -1,0 +1,89 @@
+# LIVE LAB API. ClusterIP only; the NetworkPolicy admits only the console's nginx
+# (which proxies /api/ on the same origin) and kubelet probes from the node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudlab-api
+  namespace: cloudlab-system
+  labels: { app: cloudlab-api, app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+spec:
+  replicas: 1 # executions are serialized in-process; do not scale out
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: cloudlab-api } }
+  template:
+    metadata:
+      labels: { app: cloudlab-api, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+    spec:
+      serviceAccountName: cloudlab-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: __API_RUN_IMAGE__
+          command:
+            - /app/cloudlab-api
+            - -in-cluster
+            - -listen=:8787
+            - -labs-dir=/labs
+            - -data-dir=/data
+            - -audit-log=/audit/audit.log
+            # same names nginx accepts (loopback is always allowed) plus the in-cluster service names
+            - -allowed-hosts=192.168.254.10,cloudlab-api,cloudlab-api.cloudlab-system,cloudlab-api.cloudlab-system.svc
+          ports: [{ containerPort: 8787 }]
+          readinessProbe:
+            httpGet: { path: /api/v1/health, port: 8787, httpHeaders: [{ name: Host, value: cloudlab-api }] }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: 8787 }
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 20m, memory: 48Mi }
+            limits: { cpu: 300m, memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: bin, mountPath: /app, readOnly: true }
+            - { name: labs, mountPath: /labs, readOnly: true }
+            - { name: data, mountPath: /data }
+            - { name: audit, mountPath: /audit }
+      volumes:
+        - name: bin
+          hostPath: { path: /opt/cloudlab/api, type: Directory }
+        - name: labs
+          hostPath: { path: /opt/cloudlab/src/labs, type: Directory }
+        - name: data
+          hostPath: { path: /var/lib/cloudlab/api, type: Directory }
+        - name: audit
+          hostPath: { path: /var/log/cloudlab/api, type: Directory }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudlab-api
+  namespace: cloudlab-system
+  labels: { app: cloudlab-api, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+spec:
+  type: ClusterIP
+  selector: { app: cloudlab-api }
+  ports:
+    - { port: 8787, targetPort: 8787 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudlab-api-ingress
+  namespace: cloudlab-system
+  labels: { cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+spec:
+  podSelector: { matchLabels: { app: cloudlab-api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: cloudlab-web } }
+        - ipBlock: { cidr: __KUBEOVN_JOIN_CIDR__ } # kubelet probes arrive from the node's join address
+      ports: [{ port: 8787, protocol: TCP }]

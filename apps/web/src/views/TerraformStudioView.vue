@@ -60,17 +60,18 @@ const workflow = [
 
     <div class="grid cols-2" style="margin-top: 16px">
       <div class="card stack">
-        <h3>Plan / Apply 流程 <span class="badge live">LIVE LAB</span> <span class="badge neutral">{{ t('common.phase', { n: 2 }) }} · {{ t('common.notImplemented') }}</span></h3>
+        <h3>Plan / Apply 流程 <span class="badge live">LIVE LAB</span> </h3>
         <table>
           <thead><tr><th>Step</th><th>Where</th><th>Note</th></tr></thead>
           <tbody><tr v-for="w in workflow" :key="w.step"><td class="mono">{{ w.step }}</td><td>{{ w.where }}</td><td>{{ w.note }}</td></tr></tbody>
         </table>
         <div class="row">
-          <button disabled title="Requires the LIVE LAB backend (Phase 2)">Plan</button>
-          <button disabled title="Requires the LIVE LAB backend (Phase 2)">Apply</button>
-          <button disabled title="Requires the LIVE LAB backend (Phase 2)">Destroy</button>
+          <RouterLink to="/live?source=studio"><button class="primary" data-testid="studio-live-plan">Plan → LIVE LAB</button></RouterLink>
         </div>
-        <p class="small faint">后端实现后：Apply / Destroy 只接受已展示给用户的 plan 文件，并要求二次确认；不推荐把 <code>-target</code> 作为常规部署方式。</p>
+        <p class="small faint">
+          「Plan → LIVE LAB」把当前拓扑生成的 <code>cloudlab-kubeovn.yaml</code> 交给 LIVE LAB 后端：先做服务端 dry-run 并展示逐字段差异，输入确认码后才 Apply；Destroy 同样先展示 Plan。
+          这一步由 CloudLab 后端直接调用 Kubernetes API（server-side apply），不是运行 <code>terraform</code> 命令；上表的 terraform 步骤仍需在实验 VM 中手动执行。不推荐把 <code>-target</code> 作为常规部署方式。
+        </p>
       </div>
       <div class="card stack">
         <h3>多人协作冲突实验（概念）</h3>

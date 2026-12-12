@@ -14,6 +14,8 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     fs: { allow: [repoRoot] },
+    // dev only: forward /api to a locally running cloudlab-api (loopback)
+    proxy: { '/api': { target: process.env.CLOUDLAB_API ?? 'http://127.0.0.1:8787', changeOrigin: false } },
   },
   preview: { host: '127.0.0.1' },
   build: {

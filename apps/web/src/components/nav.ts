@@ -50,6 +50,7 @@ export const NAV: NavGroup[] = [
   {
     key: 'tools',
     items: [
+      { key: 'live', to: '/live', icon: '●' },
       { key: 'troubleshooting', to: '/troubleshooting', icon: '⚠' },
       { key: 'terraform', to: '/terraform', icon: '⌗' },
       { key: 'mapping', to: '/mapping', icon: '⇋' },

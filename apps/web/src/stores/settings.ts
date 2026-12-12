@@ -10,18 +10,18 @@ interface Persisted {
   theme: Theme;
   locale: Locale;
   sidebarCollapsed: boolean;
-  /** Phase 2: local backend URL (must be loopback). Stored without credentials. */
-  apiBaseUrl: string;
   /** Phase 5: optional AI tutor endpoint (Ollama / OpenAI-compatible). API keys are NEVER persisted. */
   aiEndpoint: string;
   aiModel: string;
 }
 
 function read(): Persisted {
-  const def: Persisted = { theme: 'dark', locale: 'zh', sidebarCollapsed: false, apiBaseUrl: 'http://127.0.0.1:8787', aiEndpoint: 'http://127.0.0.1:11434', aiModel: '' };
+  const def: Persisted = { theme: 'dark', locale: 'zh', sidebarCollapsed: false, aiEndpoint: 'http://127.0.0.1:11434', aiModel: '' };
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    return raw ? { ...def, ...(JSON.parse(raw) as Partial<Persisted>) } : def;
+    if (!raw) return def;
+    const { theme, locale, sidebarCollapsed, aiEndpoint, aiModel } = { ...def, ...(JSON.parse(raw) as Partial<Persisted>) };
+    return { theme, locale, sidebarCollapsed, aiEndpoint, aiModel };
   } catch {
     return def;
   }
@@ -41,16 +41,14 @@ export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<Theme>(s.theme);
   const locale = ref<Locale>(s.locale);
   const sidebarCollapsed = ref(s.sidebarCollapsed);
-  const apiBaseUrl = ref(s.apiBaseUrl);
   const aiEndpoint = ref(s.aiEndpoint);
   const aiModel = ref(s.aiModel);
 
-  watch([theme, locale, sidebarCollapsed, apiBaseUrl, aiEndpoint, aiModel], () => {
+  watch([theme, locale, sidebarCollapsed, aiEndpoint, aiModel], () => {
     const data: Persisted = {
       theme: theme.value,
       locale: locale.value,
       sidebarCollapsed: sidebarCollapsed.value,
-      apiBaseUrl: apiBaseUrl.value,
       aiEndpoint: aiEndpoint.value,
       aiModel: aiModel.value,
     };
@@ -69,5 +67,5 @@ export const useSettingsStore = defineStore('settings', () => {
     { immediate: true },
   );
 
-  return { theme, locale, sidebarCollapsed, apiBaseUrl, aiEndpoint, aiModel };
+  return { theme, locale, sidebarCollapsed, aiEndpoint, aiModel };
 });

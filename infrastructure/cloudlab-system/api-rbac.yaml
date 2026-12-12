@@ -1,0 +1,112 @@
+# Restricted identity of the LIVE LAB API (cloudlab-system/cloudlab-api).
+#
+# RBAC cannot filter by name or label, so it only limits the KINDS. The
+# ValidatingAdmissionPolicy below is enforced by the API server itself and limits WHAT
+# this ServiceAccount may change: only cl-* lab objects carrying
+# cloudlab.io/managed=true, never platform objects (cloudlab.io/system). It also applies
+# to dry-run requests. This holds even if the API code has a bug.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudlab-api
+  namespace: cloudlab-system
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudlab-api
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+rules:
+  # read-only views for the console
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [get, list]
+  # lab objects (allowlist mirrors services/api/internal/guard)
+  - apiGroups: [""]
+    resources: [namespaces, pods, services, configmaps, resourcequotas, limitranges]
+    verbs: [get, list, create, update, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, list, create, update, patch, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, create, update, patch, delete]
+  - apiGroups: [kubeovn.io]
+    resources: [vpcs, subnets, security-groups] # plural is "security-groups" in Kube-OVN v1.17
+    verbs: [get, list, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudlab-api
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: cloudlab-api }
+subjects:
+  - { kind: ServiceAccount, name: cloudlab-api, namespace: cloudlab-system }
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: cloudlab-api-guard
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["", "apps", "networking.k8s.io", "kubeovn.io"]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [namespaces, pods, services, configmaps, resourcequotas, limitranges, deployments, networkpolicies, vpcs, subnets, security-groups]
+  matchConditions:
+    - name: only-the-cloudlab-api
+      expression: "request.userInfo.username == 'system:serviceaccount:cloudlab-system:cloudlab-api'"
+  variables:
+    - name: obj
+      expression: "request.operation == 'DELETE' ? oldObject : object"
+    - name: labels
+      expression: "has(variables.obj.metadata.labels) ? variables.obj.metadata.labels : {}"
+    - name: oldLabels
+      expression: "request.operation == 'UPDATE' && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}"
+  validations:
+    # cluster-scoped requests carry no namespace key at all, hence has()
+    - expression: "has(request.namespace) && request.namespace != '' ? request.namespace.startsWith('cl-') : variables.obj.metadata.name.startsWith('cl-')"
+      message: "cloudlab-api may only change cl-* lab namespaces and cluster-scoped cl-* objects"
+    - expression: "'cloudlab.io/managed' in variables.labels && variables.labels['cloudlab.io/managed'] == 'true'"
+      message: "cloudlab-api may only change objects labelled cloudlab.io/managed=true"
+    - expression: "request.operation != 'UPDATE' || ('cloudlab.io/managed' in variables.oldLabels && variables.oldLabels['cloudlab.io/managed'] == 'true')"
+      message: "cloudlab-api may not take over objects it does not own"
+    - expression: "!('cloudlab.io/system' in variables.labels) && !('cloudlab.io/system' in variables.oldLabels)"
+      message: "platform objects (cloudlab.io/system) are off limits"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: cloudlab-api-guard
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+spec:
+  policyName: cloudlab-api-guard
+  validationActions: [Deny]
+---
+# Read the Kube-OVN version for the console (one named object, read-only).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloudlab-api-read-kube-ovn
+  namespace: kube-system
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [kube-ovn-controller]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloudlab-api-read-kube-ovn
+  namespace: kube-system
+  labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/system: "true" }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloudlab-api-read-kube-ovn }
+subjects:
+  - { kind: ServiceAccount, name: cloudlab-api, namespace: cloudlab-system }

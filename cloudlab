@@ -50,11 +50,12 @@ cmd_doctor() {
   check "console deployment available" kubectl -n cloudlab-system rollout status deploy/cloudlab-web --timeout=5s
   # kube-proxy may need a few seconds to program the NodePort after the rollout finishes.
   check "console answers on ${CL_NODE_IP}:30080" curl -fsS -o /dev/null --retry 15 --retry-delay 2 --retry-connrefused --max-time 60 "http://${CL_NODE_IP}:30080/"
+  check "LIVE LAB API deployment available" kubectl -n cloudlab-system rollout status deploy/cloudlab-api --timeout=5s
+  check "LIVE LAB API reaches the cluster (via console proxy)" bash -c "curl -fsS --retry 10 --retry-delay 2 --retry-connrefused --max-time 40 http://${CL_NODE_IP}:30080/api/v1/health | grep -q '\"cluster\":\"ok\"'"
   if [ "${1:-}" = "--kubevirt" ]; then
     check "/dev/kvm present (nested virtualization)" test -c /dev/kvm
     check "CPU exposes vmx/svm" bash -c "grep -qE 'vmx|svm' /proc/cpuinfo"
   fi
-  echo "  [INFO] LIVE LAB backend API: not implemented yet (Phase 2)"
   [ "$failures" -eq 0 ] || { echo "$failures check(s) failed"; return 1; }
   echo "All checks passed."
 }
@@ -64,7 +65,8 @@ cmd_status() {
     kubectl get --raw /readyz >/dev/null 2>&1 || { echo "api: not ready"; return 1; }
     kubectl -n kube-system rollout status deploy/kube-ovn-controller --timeout=5s >/dev/null 2>&1 || { echo "kube-ovn: not ready"; return 1; }
     curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/" || { echo "console: not ready"; return 1; }
-    echo "api: ready, kube-ovn: ready, console: ready"
+    curl -fsS -o /dev/null "http://${CL_NODE_IP}:30080/api/v1/health" || { echo "lab-api: not ready"; return 1; }
+    echo "api: ready, kube-ovn: ready, console: ready, lab-api: ready"
     return 0
   fi
   echo "context: $(kubectl config current-context)"

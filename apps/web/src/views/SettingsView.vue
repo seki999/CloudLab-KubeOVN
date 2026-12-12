@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { downloadText } from '@/lib/clipboard';
 import { useLearningStore } from '@/stores/learning';
 import { isLoopbackUrl, useSettingsStore } from '@/stores/settings';
+import { useLiveStore } from '@/stores/live';
 import { useTopologyStore } from '@/stores/topology';
 
 const { t } = useI18n();
@@ -12,7 +13,7 @@ const learning = useLearningStore();
 const topo = useTopologyStore();
 const msg = ref('');
 const fileInput = ref<HTMLInputElement | null>(null);
-const apiOk = computed(() => isLoopbackUrl(settings.apiBaseUrl));
+const live = useLiveStore();
 const aiOk = computed(() => isLoopbackUrl(settings.aiEndpoint) || settings.aiEndpoint.startsWith('https://'));
 
 function exportProgress() {
@@ -59,9 +60,12 @@ function resetProgress() {
         <p class="small faint">学习进度同步 API（统一后台）为预留接口，第一版不需要任何外部登录服务。</p>
       </div>
       <div class="card stack">
-        <h3>{{ t('settings.backend') }} <span class="badge live">LIVE LAB</span> <span class="badge neutral">{{ t('common.phase', { n: 2 }) }}</span></h3>
-        <label class="field">API base URL<input v-model="settings.apiBaseUrl" /></label>
-        <p class="small" :class="apiOk ? 'muted' : 'error-text'">{{ apiOk ? '✔ loopback' : '✘ only 127.0.0.1 / localhost is allowed' }}</p>
+        <h3>{{ t('settings.backend') }} <span class="badge live">LIVE LAB</span></h3>
+        <p class="small">
+          <span class="badge" :class="live.status === 'connected' ? 'ok' : 'neutral'">{{ live.status }}</span>
+          <span v-if="live.health" class="mono"> {{ live.health.target }} · API {{ live.health.version }}</span>
+        </p>
+        <div class="row"><button @click="live.check()">{{ t('live.retry') }}</button><RouterLink to="/live">{{ t('nav.live') }} →</RouterLink></div>
         <p class="small faint">{{ t('settings.backendHint') }}</p>
       </div>
       <div class="card stack">
