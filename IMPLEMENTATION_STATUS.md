@@ -60,6 +60,7 @@ deleted by file instead of by label.
 | Destroy by label + rollback of the destroy after an API restart | ✅ | 7 objects deleted, platform healthy; restored from snapshots, `verify 6` PASS again |
 | Hybrid mode from the browser (Terraform Studio topology → LIVE LAB page) | ✅ | 44-object plan passed server dry run; executed with the code in the UI; 10 subnets Ready, 10 pods Ready at the planned IPs (10.10.1.10 … 10.40.2.10); destroyed by label from the UI (44 items) |
 | Live diagnostics (probe pods) on lesson 11 | ✅ | TCP `cl-app-sg → 10.10.2.20:5432` established (probe placed in `cl-sg-app`), `cl-web → 10.10.2.20:5432` failed, same as `cloudlab lab verify 11` (PASS); ping 3/3; traceroute `10.10.1.1 → 10.10.2.2`; target `10.10.2.2; id` and source in kube-system refused (400); no probe pod left; start/finish of each probe in the audit log; also run from the Packet Journey page in the browser |
+| Lesson checks through the API (`labs/NN/verify.yaml`, `POST /labs/{id}/verify`) | ✅ | Lessons 4, 6, 11, 16 (full) and 9 (partial: OVN router table stays in the CLI) give the same verdict as `cloudlab lab verify` on the real cluster; lesson 6 before applying: FAIL with a reason per check; `cl-sg-db` opened to `0.0.0.0/0` by hand → API FAIL on "web tier cannot reach db:5432" (CLI FAIL too), re-planning lesson 11 showed the three drifted fields, after applying both PASS; also run from the LIVE LAB page |
 | Request protections on the real proxy | ✅ | foreign Host → 421 (nginx); POST without `X-CloudLab-Request` → 403 |
 
 Bugs found on the real cluster and fixed: the API rejected the VM-internal Host the doctor uses; Kube-OVN
@@ -86,7 +87,7 @@ panel showed raw i18n keys (strings were outside the `live` block; an e2e assert
 | --- | --- |
 | `terraform plan/apply` driven by the backend (the API applies Kube-OVN YAML with server-side apply instead) | ⏳ |
 | Packet capture (tcpdump) and OVN `ovn-trace` through the API; probes are ping / TCP / traceroute only | ⏳ |
-| Lesson `verify.sh` through the API (still `cloudlab lab verify` in the VM) | ⏳ |
+| API checks for lessons 2, 5, 18, 21 and the OVN part of 9 (they need host access or state inside pods: netns, CNI files, `vtysh`, WireGuard MTU, `kubectl ko`); still `cloudlab lab verify` | ⏳ |
 | Real fault injection, VPC NAT gateway labs, automated APISIX/Knative/Prometheus installs | ⏳ Phase 3–4 |
 | 3D topology, capstone device simulator, AI tutor | ⏳ Phase 5 (UI shows them as planned/disabled) |
 | Lesson translations (en/ja); UI is translated | ⏳ |

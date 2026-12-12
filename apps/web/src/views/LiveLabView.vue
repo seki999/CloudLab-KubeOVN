@@ -6,6 +6,7 @@ import { generateKubeOvnManifests } from '@cloudlab/terraform-generator';
 import { LiveApiError, liveApi, refString } from '@/lib/liveApi';
 import type { AuditEntry, Execution, LabManifest, LiveState, Plan, PlanRequest } from '@/lib/liveApi';
 import LiveProbePanel from '@/components/LiveProbePanel.vue';
+import LiveVerifyPanel from '@/components/LiveVerifyPanel.vue';
 import { useLiveStore } from '@/stores/live';
 import { useTopologyStore } from '@/stores/topology';
 
@@ -299,6 +300,7 @@ onMounted(async () => {
         </template>
       </div>
 
+      <div style="margin-top: 16px"><LiveVerifyPanel /></div>
       <div style="margin-top: 16px"><LiveProbePanel :state="state" /></div>
 
       <div class="grid cols-2" style="margin-top: 16px">

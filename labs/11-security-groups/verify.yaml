@@ -1,0 +1,12 @@
+# Checks the LIVE LAB API runs for this lesson (no shell in pods). Same as verify.sh; the TCP
+# checks run from probe pods that carry the source pod's subnet and security groups.
+coverage: full
+checks:
+  - name: cl-db is ready
+    ready: { version: v1, kind: Pod, namespace: cl-aws-private, name: cl-db }
+  - name: cl-app-sg is ready
+    ready: { version: v1, kind: Pod, namespace: cl-aws-private, name: cl-app-sg }
+  - name: app tier (cl-sg-app) reaches db:5432
+    probe: { from: cl-aws-private/cl-app-sg, to: "pod:cl-aws-private/cl-db", type: tcp, port: 5432, expect: reachable }
+  - name: web tier (no security group) cannot reach db:5432
+    probe: { from: cl-aws-public/cl-web, to: "pod:cl-aws-private/cl-db", type: tcp, port: 5432, expect: blocked }

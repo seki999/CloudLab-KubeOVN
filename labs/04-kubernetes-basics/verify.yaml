@@ -1,0 +1,7 @@
+# Checks the LIVE LAB API runs for this lesson (no shell in pods). Same as verify.sh.
+coverage: full
+checks:
+  - name: Deployment web is available
+    ready: { version: v1, group: apps, kind: Deployment, namespace: cl-lesson04, name: web }
+  - name: Service web has ready endpoints
+    endpoints: { namespace: cl-lesson04, service: web }

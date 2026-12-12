@@ -73,7 +73,7 @@ browser http://127.0.0.1:18080/#/live
 - **Endpoints** (no shell, no generic proxy): `GET health|state|labs|executions|audit`,
   `POST plans` (`apply` from a lesson number or a manifest, `destroy` by lab label, `rollback` of an
   execution), `GET plans/{id}`, `POST plans/{id}/execute` with the plan's confirmation code,
-  `POST probes` / `GET probes` (diagnostics, below).
+  `POST probes` / `GET probes` (diagnostics, below), `POST labs/{id}/verify` (lesson checks).
 - **Plan**: manifests pass `internal/guard` (kind allowlist, `cl-*` names/namespaces, ownership labels
   stamped, pod rules: limits required, no host namespaces/hostPath/privileged/hostPort, capability
   allowlist, ClusterIP services only, size/object/pod caps), then a server-side apply **dry run** per
@@ -85,7 +85,12 @@ browser http://127.0.0.1:18080/#/live
   changed/deleted object are persisted (`/var/lib/cloudlab/api`) so **rollback** works after restarts.
   Afterwards Pods, Deployments and Subnets are polled until Ready (bounded).
 - **Destroy** selects `cloudlab.io/managed=true,cloudlab.io/lab=<lab>,cloudlab.io/system!=true` and
-  deletes with a UID precondition. Lesson `verify.sh` scripts stay in the CLI (`cloudlab lab verify`).
+  deletes with a UID precondition.
+- **Lesson checks** (`internal/labverify`): `labs/NN-slug/verify.yaml` lists declarative checks
+  (`field`, `ready`, `podIP`, `endpoints`, `probe` with `expect: reachable|blocked`) and states its
+  `coverage`. `full` means the same assertions as `verify.sh`; `partial` must list what is not covered
+  (a test refuses `full` when `verify.sh` uses `vtysh`, `kubectl ko`, `ip netns` or DF pings).
+  `verify.sh` stays the complete check in the VM (`cloudlab lab verify`).
 - **Diagnostics** (`internal/probe`): `ping`, `tcp` (busybox `nc`) or `traceroute` from a lab pod to an
   IPv4 address. There is no `pods/exec`: the API creates a short-lived pod (`cl-probe-<id>`, labelled
   `cloudlab.io/probe=true`, 100m/32Mi limits, all capabilities dropped except `NET_RAW`, 40 s deadline)

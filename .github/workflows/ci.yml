@@ -89,7 +89,7 @@ jobs:
         run: |
           curl -fsSL -o kc.tgz https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz
           tar -xzf kc.tgz kubeconform
-          find labs infrastructure/kube-ovn infrastructure/cloudlab-system infrastructure/kustomize/base -name '*.yaml' \
+          find labs infrastructure/kube-ovn infrastructure/cloudlab-system infrastructure/kustomize/base -name '*.yaml' ! -name verify.yaml \
             | xargs ./kubeconform -strict -summary -ignore-missing-schemas -skip Kustomization
 
   shell:

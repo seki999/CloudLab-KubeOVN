@@ -1,0 +1,18 @@
+# Checks the LIVE LAB API runs for this lesson (no shell in pods). Same as verify.sh; the TCP
+# check runs from a probe pod placed on cl-web's subnet instead of inside cl-web.
+coverage: full
+checks:
+  - name: subnet cl-aws-public belongs to VPC cl-aws-tokyo
+    field: { group: kubeovn.io, version: v1, kind: Subnet, name: cl-aws-public, path: spec.vpc, equals: cl-aws-tokyo }
+  - name: subnet cl-aws-private belongs to VPC cl-aws-tokyo
+    field: { group: kubeovn.io, version: v1, kind: Subnet, name: cl-aws-private, path: spec.vpc, equals: cl-aws-tokyo }
+  - name: cl-web is ready
+    ready: { version: v1, kind: Pod, namespace: cl-aws-public, name: cl-web }
+  - name: cl-app is ready
+    ready: { version: v1, kind: Pod, namespace: cl-aws-private, name: cl-app }
+  - name: cl-web got an address from the public subnet
+    podIP: { namespace: cl-aws-public, name: cl-web, cidr: 10.10.1.0/24 }
+  - name: cl-app got an address from the private subnet
+    podIP: { namespace: cl-aws-private, name: cl-app, cidr: 10.10.2.0/24 }
+  - name: public subnet reaches the private subnet through the VPC router (tcp/8080)
+    probe: { from: cl-aws-public/cl-web, to: "pod:cl-aws-private/cl-app", type: tcp, port: 8080, expect: reachable }

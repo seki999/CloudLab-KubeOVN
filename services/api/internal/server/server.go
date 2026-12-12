@@ -20,6 +20,7 @@ import (
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/guard"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/labs"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/labverify"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/probe"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/state"
 )
@@ -33,6 +34,7 @@ const maxBody = 1 << 20 // 1 MiB
 type Server struct {
 	Engine  *engine.Engine
 	Probe   *probe.Runner
+	Verify  *labverify.Runner
 	Cluster kube.Cluster
 	Audit   *audit.Log
 	LabsDir string
@@ -47,6 +49,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/state", s.state)
 	mux.HandleFunc("GET /api/v1/labs", s.labs)
+	mux.HandleFunc("POST /api/v1/labs/{id}/verify", s.verifyLab)
 	mux.HandleFunc("POST /api/v1/plans", s.createPlan)
 	mux.HandleFunc("GET /api/v1/plans/{id}", s.getPlan)
 	mux.HandleFunc("POST /api/v1/plans/{id}/execute", s.execute)
@@ -358,4 +361,41 @@ func (s *Server) probes(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	reply(w, http.StatusOK, s.Probe.Recent())
+}
+
+type verifyRequest struct{}
+
+func (s *Server) verifyLab(w http.ResponseWriter, r *http.Request) {
+	var req verifyRequest
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	l, err := labs.Find(s.LabsDir, r.PathValue("id"))
+	if err != nil {
+		fail(w, http.StatusNotFound, err.Error())
+		return
+	}
+	spec, err := labverify.Load(s.LabsDir, l.Slug)
+	switch {
+	case errors.Is(err, labverify.ErrNoSpec):
+		fail(w, http.StatusNotFound, err.Error())
+		return
+	case err != nil:
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if s.Verify == nil {
+		fail(w, http.StatusNotImplemented, "lesson checks are not configured")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 170*time.Second)
+	defer cancel()
+	rep := s.Verify.Run(ctx, l.Label, spec, remote(r))
+	verdict := "PASS"
+	if !rep.Passed {
+		verdict = "FAIL"
+	}
+	_ = s.Audit.Write(audit.Entry{Remote: remote(r), Action: "verify", Lab: l.Label, Result: "ok", Detail: fmt.Sprintf("%s (%s coverage, %d checks)", verdict, rep.Coverage, len(rep.Checks))})
+	reply(w, http.StatusOK, rep)
 }

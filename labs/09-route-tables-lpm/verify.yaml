@@ -1,0 +1,10 @@
+# Checks the LIVE LAB API runs for this lesson. It sees the VPC spec only; whether OVN
+# programmed the routes into the logical router needs `kubectl ko` (cloudlab lab verify 9).
+coverage: partial
+notCovered:
+  - routes present in the OVN logical router (lr-route-list) — run `cloudlab lab verify 9`
+checks:
+  - name: VPC cl-aws-tokyo has the 10.20.0.0/16 route
+    field: { group: kubeovn.io, version: v1, kind: Vpc, name: cl-aws-tokyo, path: spec.staticRoutes.cidr, contains: 10.20.0.0/16 }
+  - name: VPC cl-aws-tokyo has the more specific 10.20.2.0/24 route
+    field: { group: kubeovn.io, version: v1, kind: Vpc, name: cl-aws-tokyo, path: spec.staticRoutes.cidr, contains: 10.20.2.0/24 }

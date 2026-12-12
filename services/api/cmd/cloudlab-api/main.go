@@ -23,6 +23,7 @@ import (
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/audit"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/engine"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/labverify"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/probe"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/server"
 )
@@ -84,7 +85,8 @@ func main() {
 		}
 		ccancel()
 	}
-	srv := &server.Server{Engine: eng, Probe: pr, Cluster: cluster, Audit: al, LabsDir: *labsDir, Target: target, AllowedHosts: hosts}
+	vr := &labverify.Runner{C: cluster, Probe: pr, ReadyTimeout: 60 * time.Second, Every: 2 * time.Second}
+	srv := &server.Server{Engine: eng, Probe: pr, Verify: vr, Cluster: cluster, Audit: al, LabsDir: *labsDir, Target: target, AllowedHosts: hosts}
 	hs := &http.Server{
 		Addr:              *listen,
 		Handler:           srv.Handler(),

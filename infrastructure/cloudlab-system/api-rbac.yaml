@@ -26,6 +26,10 @@ rules:
   - apiGroups: [""]
     resources: [pods/log]
     verbs: [get]
+  # read-only: Service endpoints for lesson checks (labs/*/verify.yaml)
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list]
   # lab objects (allowlist mirrors services/api/internal/guard)
   - apiGroups: [""]
     resources: [namespaces, pods, services, configmaps, resourcequotas, limitranges]

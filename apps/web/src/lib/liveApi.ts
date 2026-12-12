@@ -104,6 +104,18 @@ export interface LabManifest {
   label: string;
   files: string[];
   setup?: string;
+  /** API checks exist (labs/NN/verify.yaml); partial = some checks need `cloudlab lab verify` */
+  verify?: 'full' | 'partial';
+}
+
+export interface VerifyReport {
+  lab: string;
+  coverage: 'full' | 'partial';
+  notCovered?: string[];
+  passed: boolean;
+  checks: { name: string; kind: string; ok: boolean; detail: string }[];
+  startedAt: string;
+  finishedAt: string;
 }
 
 export interface AuditEntry {
@@ -215,6 +227,7 @@ export const liveApi = {
   audit: (limit = 30) => call<AuditEntry[]>('GET', `/audit?limit=${limit}`),
   probe: (req: ProbeRequest) => call<ProbeResult>('POST', '/probes', req),
   probes: () => call<ProbeResult[]>('GET', '/probes'),
+  verifyLab: (id: string) => call<VerifyReport>('POST', `/labs/${encodeURIComponent(id)}/verify`, {}),
 };
 
 export function refString(r: Ref): string {

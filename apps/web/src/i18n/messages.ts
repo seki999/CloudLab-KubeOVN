@@ -209,6 +209,18 @@ const zh = {
     imported: '导入成功',
   },
   live: {
+    verify: {
+      title: '课程验证（通过 API）',
+      intro: '按课程的 verify.yaml 检查真实集群：对象字段、就绪状态、Pod IP、Service 端点，以及用探测 Pod 做的连通/阻断测试。不进入任何现有 Pod 执行命令。',
+      lesson: '课程',
+      run: '验证',
+      running: '正在验证…（含探测时约 20–60 秒）',
+      none: '没有带 API 检查的课程。',
+      pass: 'PASS',
+      fail: 'FAIL',
+      full: '完整覆盖：与 verify.sh 检查的内容相同',
+      partial: '部分覆盖：以下内容需要在 VM 中运行 cloudlab lab verify',
+    },
     probe: {
       title: '真实网络诊断',
       intro: '后端在源 Pod 所在的子网和安全组里临时启动一个探测 Pod（与源 Pod 同一逻辑交换机、同一安全组，但 IP 不同），执行预定义的 ping / TCP / traceroute，读取输出后立即删除。没有任意命令接口。',
@@ -267,7 +279,7 @@ const zh = {
     rolledBack: '已回滚',
     audit: '审计日志（最近）',
     setupNote: '本课在 Apply 之后还需要在 VM 中运行：{cmd}',
-    verifyNote: '课程验证仍使用 CLI：cloudlab lab verify <课程编号>（只读检查）。',
+    verifyNote: '第 4、6、11、16 课可以在下方「课程验证」中通过 API 完整验证，第 9 课部分验证；其余课程（如 BGP、WireGuard）仍需在 VM 中运行 cloudlab lab verify <课程编号>。',
   },
 };
 
@@ -480,6 +492,18 @@ const en: Messages = {
     imported: 'Imported',
   },
   live: {
+    verify: {
+      title: 'Lesson checks (through the API)',
+      intro: 'Checks the real cluster against the lesson\'s verify.yaml: object fields, readiness, pod IPs, Service endpoints and reachable/blocked tests with probe pods. Nothing is executed inside existing pods.',
+      lesson: 'Lesson',
+      run: 'Verify',
+      running: 'Verifying… (20–60 s with probes)',
+      none: 'No lesson has API checks.',
+      pass: 'PASS',
+      fail: 'FAIL',
+      full: 'Full coverage: the same checks as verify.sh',
+      partial: 'Partial coverage: these need `cloudlab lab verify` in the VM',
+    },
     probe: {
       title: 'Live network diagnostics',
       intro: 'The backend starts a short-lived probe pod on the source pod\'s subnet and security groups (same logical switch and SGs, different IP), runs a predefined ping / TCP / traceroute, reads the output and deletes the pod. There is no command endpoint.',
@@ -538,7 +562,7 @@ const en: Messages = {
     rolledBack: 'rolled back',
     audit: 'Audit log (recent)',
     setupNote: 'After apply, this lesson also needs (in the VM): {cmd}',
-    verifyNote: 'Lesson verification still uses the CLI: cloudlab lab verify <lesson> (read-only checks).',
+    verifyNote: 'Lessons 4, 6, 11 and 16 can be fully verified through the API in "Lesson checks" below, lesson 9 partly; the others (e.g. BGP, WireGuard) still need cloudlab lab verify <lesson> in the VM.',
   },
 };
 
@@ -749,6 +773,18 @@ const ja: Messages = {
     imported: 'インポートしました',
   },
   live: {
+    verify: {
+      title: 'レッスン検証（API 経由）',
+      intro: 'レッスンの verify.yaml に従って実クラスターを確認します：オブジェクトのフィールド、Ready 状態、Pod IP、Service エンドポイント、プローブ Pod による到達/遮断テスト。既存の Pod 内でコマンドは実行しません。',
+      lesson: 'レッスン',
+      run: '検証',
+      running: '検証中…（プローブを含む場合 20〜60 秒）',
+      none: 'API チェックのあるレッスンはありません。',
+      pass: 'PASS',
+      fail: 'FAIL',
+      full: '完全カバー：verify.sh と同じ内容を確認',
+      partial: '部分カバー：以下は VM で cloudlab lab verify が必要',
+    },
     probe: {
       title: '実ネットワーク診断',
       intro: 'バックエンドが送信元 Pod と同じサブネット・セキュリティグループ（同じ論理スイッチと SG、別の IP）に一時的なプローブ Pod を起動し、定義済みの ping / TCP / traceroute を実行して出力を読み取り、すぐに削除します。任意コマンドの API はありません。',
@@ -807,7 +843,7 @@ const ja: Messages = {
     rolledBack: 'ロールバック済み',
     audit: '監査ログ（最近）',
     setupNote: 'このレッスンは Apply 後に VM で次の実行も必要です：{cmd}',
-    verifyNote: 'レッスンの検証は引き続き CLI を使います：cloudlab lab verify <番号>（読み取りのみ）。',
+    verifyNote: 'レッスン 4・6・11・16 は下の「レッスン検証」で API から完全に検証でき、レッスン 9 は一部のみです。その他（BGP、WireGuard など）は引き続き VM で cloudlab lab verify <番号> が必要です。',
   },
 };
 

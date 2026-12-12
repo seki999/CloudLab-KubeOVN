@@ -560,7 +560,7 @@ func (e *Engine) check(ctx context.Context, p *Plan) []Check {
 			case o == nil:
 				detail = "not found"
 			default:
-				ok, detail = ready(o)
+				ok, detail = Ready(o)
 			}
 			out[i] = Check{Ref: r, OK: ok, Detail: detail}
 			if !ok {
@@ -590,7 +590,8 @@ func condition(o *unstructured.Unstructured, typ string) (string, bool) {
 	return "", false
 }
 
-func ready(o *unstructured.Unstructured) (bool, string) {
+// Ready reports whether a Pod, Deployment or Subnet is ready, with a short reason.
+func Ready(o *unstructured.Unstructured) (bool, string) {
 	switch o.GetKind() {
 	case "Pod":
 		phase, _, _ := unstructured.NestedString(o.Object, "status", "phase")

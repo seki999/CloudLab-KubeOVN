@@ -68,6 +68,10 @@ func TestRequestProtections(t *testing.T) {
 		{"probe shell injection", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1;id"}`, jsonHdr, 400},
 		{"probe unknown field", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1","args":["-f"]}`, jsonHdr, 400},
 		{"probe history", "GET", "/api/v1/probes", "", nil, 200},
+		{"verify without csrf header", "POST", "/api/v1/labs/11/verify", `{}`, map[string]string{"Content-Type": "application/json"}, 403},
+		{"verify lesson without api checks", "POST", "/api/v1/labs/18/verify", `{}`, jsonHdr, 404},
+		{"verify path is a number only", "POST", "/api/v1/labs/..%2f..%2fetc/verify", `{}`, jsonHdr, 404},
+		{"verify not configured", "POST", "/api/v1/labs/11/verify", `{}`, jsonHdr, 501},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

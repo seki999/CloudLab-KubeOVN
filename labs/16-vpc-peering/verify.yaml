@@ -1,0 +1,9 @@
+# Checks the LIVE LAB API runs for this lesson (no shell in pods). Same as verify.sh.
+coverage: full
+checks:
+  - name: cl-oci-app is ready
+    ready: { version: v1, kind: Pod, namespace: cl-oci-private, name: cl-oci-app }
+  - name: AWS VPC reaches the OCI VPC over the peering (tcp/8080)
+    probe: { from: cl-aws-private/cl-app, to: "pod:cl-oci-private/cl-oci-app", type: tcp, port: 8080, expect: reachable }
+  - name: OCI VPC reaches the AWS VPC over the peering (tcp/8080)
+    probe: { from: cl-oci-private/cl-oci-app, to: "pod:cl-aws-private/cl-app", type: tcp, port: 8080, expect: reachable }
