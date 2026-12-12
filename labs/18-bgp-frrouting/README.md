@@ -60,8 +60,8 @@ CloudLab 集群；`manifests/frr.yaml` 创建 `cl-bgp` 命名空间与两个 FRR
 kubectl apply -f labs/18-bgp-frrouting/manifests/frr.yaml
 kubectl -n cl-bgp wait --for=condition=Ready pod --all --timeout=180s
 bash labs/18-bgp-frrouting/setup-peers.sh
-kubectl -n cl-bgp exec cl-frr-cloud -- vtysh -c 'show bgp summary'
-kubectl -n cl-bgp exec cl-frr-onprem -- vtysh -c 'show ip bgp'
+kubectl -n cl-bgp exec cl-frr-cloud -c frr -- vtysh -c 'show bgp summary'
+kubectl -n cl-bgp exec cl-frr-onprem -c frr -- vtysh -c 'show ip bgp'
 ```
 
 ## 配置文件
@@ -108,8 +108,8 @@ bash labs/18-bgp-frrouting/verify.sh
 ## 故障排查
 
 ```bash
-kubectl -n cl-bgp exec cl-frr-cloud -- vtysh -c 'show bgp neighbors'
-kubectl -n cl-bgp exec cl-frr-cloud -- vtysh -c 'show ip route'
+kubectl -n cl-bgp exec cl-frr-cloud -c frr -- vtysh -c 'show bgp neighbors'
+kubectl -n cl-bgp exec cl-frr-cloud -c frr -- vtysh -c 'show ip route'
 kubectl -n cl-bgp logs cl-frr-cloud
 ```
 

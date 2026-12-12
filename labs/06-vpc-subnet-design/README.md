@@ -135,7 +135,7 @@ cl-app  1/1     10.10.2.2   cloudlab-node
 ```bash
 kubectl describe subnet cl-aws-private   # 查看 Status 与 Conditions
 kubectl -n kube-system logs deploy/kube-ovn-controller | grep cl-aws
-kubectl ko nbctl lr-route-list cl-aws-tokyo
+kubectl ko exec nbctl -- lr-route-list cl-aws-tokyo
 ```
 
 ## 课后练习

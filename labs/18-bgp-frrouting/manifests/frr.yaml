@@ -16,20 +16,54 @@ spec:
   hard: { pods: "4", limits.cpu: "1", limits.memory: 512Mi }
 ---
 apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cl-frr-daemons
+  namespace: cl-bgp
+  labels: { cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
+data:
+  daemons: |
+    bgpd=yes
+    vtysh_enable=yes
+    zebra_options="  -A 127.0.0.1 -s 90000000"
+    mgmtd_options="  -A 127.0.0.1"
+    bgpd_options="   -A 127.0.0.1"
+    staticd_options="-A 127.0.0.1"
+  vtysh.conf: |
+    service integrated-vtysh-config
+---
+apiVersion: v1
 kind: Pod
 metadata:
   name: cl-frr-cloud
   namespace: cl-bgp
   labels: { app: cl-frr, role: cloud, cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
 spec:
+  initContainers:
+    # Copy the image's /etc/frr into a writable volume and enable bgpd before FRR starts.
+    # (Restarting FRR inside a running container stops the container: FRR is its main process.)
+    - name: frr-config
+      image: quay.io/frrouting/frr:10.2.1
+      command: ["sh", "-c", "cp -a /etc/frr/. /work/ && cp /cfg/daemons /cfg/vtysh.conf /work/ && chown -R frr:frr /work"]
+      volumeMounts:
+        - { name: frr-etc, mountPath: /work }
+        - { name: frr-cfg, mountPath: /cfg }
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
   containers:
     - name: frr
       image: quay.io/frrouting/frr:10.2.1
+      volumeMounts:
+        - { name: frr-etc, mountPath: /etc/frr }
       resources:
         requests: { cpu: 50m, memory: 64Mi }
         limits: { cpu: 300m, memory: 192Mi }
       securityContext:
         capabilities: { add: ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"] }
+  volumes:
+    - { name: frr-etc, emptyDir: {} }
+    - { name: frr-cfg, configMap: { name: cl-frr-daemons } }
 ---
 apiVersion: v1
 kind: Pod
@@ -38,11 +72,28 @@ metadata:
   namespace: cl-bgp
   labels: { app: cl-frr, role: onprem, cloudlab.io/managed: "true", cloudlab.io/lab: lesson18 }
 spec:
+  initContainers:
+    # Copy the image's /etc/frr into a writable volume and enable bgpd before FRR starts.
+    # (Restarting FRR inside a running container stops the container: FRR is its main process.)
+    - name: frr-config
+      image: quay.io/frrouting/frr:10.2.1
+      command: ["sh", "-c", "cp -a /etc/frr/. /work/ && cp /cfg/daemons /cfg/vtysh.conf /work/ && chown -R frr:frr /work"]
+      volumeMounts:
+        - { name: frr-etc, mountPath: /work }
+        - { name: frr-cfg, mountPath: /cfg }
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { cpu: 100m, memory: 64Mi }
   containers:
     - name: frr
       image: quay.io/frrouting/frr:10.2.1
+      volumeMounts:
+        - { name: frr-etc, mountPath: /etc/frr }
       resources:
         requests: { cpu: 50m, memory: 64Mi }
         limits: { cpu: 300m, memory: 192Mi }
       securityContext:
         capabilities: { add: ["NET_ADMIN", "NET_RAW", "SYS_ADMIN"] }
+  volumes:
+    - { name: frr-etc, emptyDir: {} }
+    - { name: frr-cfg, configMap: { name: cl-frr-daemons } }

@@ -110,8 +110,8 @@ return path: SNAT 10.10.1.10 → 203.0.113.10
 在真实云中：检查路由表、公网 IP、SG、NACL、实例 OS 防火墙、监听端口。本地 Kube-OVN：
 
 ```bash
-kubectl ko nbctl lr-nat-list <router>
-kubectl ko trace <ns>/<pod> 8.8.8.8 icmp
+kubectl ko exec nbctl -- lr-nat-list <router>
+kubectl ko trace pod/<pod> -n <ns> --target 8.8.8.8 --protocol icmp
 ```
 
 ## 课后练习

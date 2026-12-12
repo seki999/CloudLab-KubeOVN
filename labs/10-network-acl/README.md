@@ -108,8 +108,8 @@ Packet Journey 中正向与返回路径都显示绿色，返回路径中 `acl-aw
 ## 故障排查
 
 ```bash
-kubectl ko nbctl acl-list <logical-switch>
-kubectl ko trace <ns>/<pod> <dst> tcp 5432
+kubectl ko exec nbctl -- acl-list <logical-switch>
+kubectl ko trace pod/<pod> -n <ns> --target <dst> --protocol tcp --dst-port 5432
 ```
 
 ## 课后练习

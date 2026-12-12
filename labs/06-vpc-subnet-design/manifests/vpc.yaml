@@ -54,6 +54,10 @@ metadata:
   name: cl-web
   namespace: cl-aws-public
   labels: { app: cl-web, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+  annotations:
+    # Pin the subnet explicitly: one kubectl apply can create the Pod before Kube-OVN has
+    # bound the namespace to its subnet, and the Pod would land in ovn-default instead.
+    ovn.kubernetes.io/logical_switch: cl-aws-public
 spec:
   containers:
     - name: c
@@ -70,11 +74,15 @@ metadata:
   name: cl-app
   namespace: cl-aws-private
   labels: { app: cl-app, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+  annotations:
+    # Pin the subnet explicitly: one kubectl apply can create the Pod before Kube-OVN has
+    # bound the namespace to its subnet, and the Pod would land in ovn-default instead.
+    ovn.kubernetes.io/logical_switch: cl-aws-private
 spec:
   containers:
     - name: c
       image: busybox:1.36
-      command: ["sh", "-c", "sleep 36000"]
+      command: ["sh", "-c", "while true; do nc -l -p 8080 </dev/null; done"]   # TCP echo point for reachability checks
       resources:
         requests: { cpu: 10m, memory: 16Mi }
         limits: { cpu: 100m, memory: 64Mi }

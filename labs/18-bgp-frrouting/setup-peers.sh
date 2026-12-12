@@ -8,9 +8,10 @@ onprem_ip=$(ip_of cl-frr-onprem)
 [ -n "$cloud_ip" ] && [ -n "$onprem_ip" ] || { echo "pods have no IP yet"; exit 1; }
 
 configure() { # pod asn router-id peer-ip peer-asn prefix
-  kubectl -n "$ns" exec "$1" -- sh -c "sed -i 's/^bgpd=no/bgpd=yes/' /etc/frr/daemons && (/usr/lib/frr/frrinit.sh restart >/dev/null 2>&1 || true)"
-  kubectl -n "$ns" exec "$1" -- ip route replace blackhole "$6"
-  kubectl -n "$ns" exec "$1" -- vtysh \
+  # bgpd is enabled at pod start (ConfigMap cl-frr-daemons); wait until it answers.
+  for _ in $(seq 1 30); do kubectl -n "$ns" exec "$1" -c frr -- vtysh -c 'show bgp summary' >/dev/null 2>&1 && break; sleep 2; done
+  kubectl -n "$ns" exec "$1" -c frr -- ip route replace blackhole "$6"
+  kubectl -n "$ns" exec "$1" -c frr -- vtysh \
     -c 'configure terminal' \
     -c "router bgp $2" \
     -c "bgp router-id $3" \

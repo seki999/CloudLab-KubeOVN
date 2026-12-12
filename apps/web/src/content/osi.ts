@@ -92,7 +92,7 @@ export const OSI_LAYERS: OsiLayer[] = [
     troubleshooting: [
       { cmd: 'ip route get <dst-ip>', purpose: '确认内核选中的路由' },
       { cmd: 'traceroute -n <dst-ip>', purpose: '定位在哪一跳丢包' },
-      { cmd: 'kubectl ko nbctl lr-route-list <vpc>', purpose: '查看 OVN 逻辑路由器路由' },
+      { cmd: 'kubectl ko exec nbctl -- lr-route-list <vpc>', purpose: '查看 OVN 逻辑路由器路由' },
     ],
   },
   {
@@ -104,9 +104,9 @@ export const OSI_LAYERS: OsiLayer[] = [
       { item: 'Geneve / VXLAN', note: 'Overlay 封装' },
     ],
     lessons: [2, 5, 15],
-    labSteps: ['kubectl ko vsctl <node> show', 'ip -d link show genev_sys_6081'],
+    labSteps: ['kubectl ko exec vsctl --node <node> -- show', 'ip -d link show genev_sys_6081'],
     troubleshooting: [
-      { cmd: 'kubectl ko trace <ns>/<pod> <dst-ip> icmp', purpose: 'OVN 逻辑流水线追踪' },
+      { cmd: 'kubectl ko trace pod/<pod> -n <ns> --target <dst-ip> --protocol icmp', purpose: 'OVN 逻辑流水线追踪' },
       { cmd: 'ip neigh', purpose: '查看 ARP 表' },
     ],
   },

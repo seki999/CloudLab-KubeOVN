@@ -59,7 +59,7 @@ Lesson 4 的 `web` Deployment。Ingress Controller 为可选组件：`./cloudlab
 
 ```bash
 kubectl -n cl-lesson04 get svc web -o yaml
-kubectl ko nbctl lb-list | grep cl-lesson04
+kubectl ko exec nbctl -- lb-list | grep cl-lesson04
 kubectl -n cl-lesson04 apply -f - <<'YAML'
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -113,7 +113,7 @@ curl -fsS -H 'Host: web.cloudlab.test' http://<ip>:<port>/ >/dev/null && echo PA
 ```bash
 kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=50
 kubectl -n cl-lesson04 get endpointslices
-kubectl ko trace cl-lesson04/<pod> <svc-ip> tcp 80
+kubectl ko trace pod/<pod> -n cl-lesson04 --target <svc-ip> --protocol tcp --dst-port 80
 ```
 
 ## 课后练习

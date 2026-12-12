@@ -163,7 +163,7 @@ spec:
     providerDiff: 'AWS/OCI/Azure 路由表关联到子网；GCP 路由属于 VPC 网络并可按网络标签生效。',
     localImpl: 'Kube-OVN Vpc 的 staticRoutes（按目的）与 policyRoutes（可按源地址匹配）配置逻辑路由器。',
     gaps: ['没有“子网关联路由表”概念，需要用 policyRoutes 模拟按源子网选路'],
-    steps: ['在 Vpc.spec.staticRoutes 中添加路由', 'kubectl ko nbctl lr-route-list <vpc> 查看 OVN 路由'],
+    steps: ['在 Vpc.spec.staticRoutes 中添加路由', 'kubectl ko exec nbctl -- lr-route-list <vpc> 查看 OVN 路由'],
     example: {
       lang: 'yaml',
       code: `spec:

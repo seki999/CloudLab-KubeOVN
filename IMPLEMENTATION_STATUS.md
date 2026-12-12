@@ -27,7 +27,9 @@ environment · ⏳ not implemented. Nothing below is marked ✅ without an autom
 | provision.sh: containerd 2.2.1, Kubernetes **v1.34.13** (kubeadm), Helm v3.17.3, **Kube-OVN v1.17.0**, local-path v0.0.31 | ✅ | node `Ready`; this pinned Kubernetes/Kube-OVN pair works on a single node (one install, not a compatibility matrix) |
 | `cloudlab doctor` | ✅ | all 11 checks passed (API, node, kube-ovn-controller, kube-ovn-cni, VPC `ovn-cluster`, only CNI, CoreDNS, console) |
 | In-cluster console build Job + NodePort 30080 bound to 192.168.254.10 + SSH tunnel on 127.0.0.1:18080 | ✅ | build Job completed in 26 s; console loads at http://127.0.0.1:18080; listener is loopback-only |
-| Lesson 5 LIVE verify.sh | ✅ | `PASS: Kube-OVN healthy and is the only CNI` |
+| All 9 LIVE lessons (2, 4, 5, 6, 9, 11, 16, 18, 21): `cloudlab lab start` → setup script → `cloudlab lab verify` | ✅ | every verify printed PASS: netns+veth (2), Deployment/Service (4), Kube-OVN health (5), custom VPC + 2 subnets (6), OVN static routes (9), security-group tiers incl. a blocked path (11), VPC peering both ways (16), eBGP between two FRR pods (18), WireGuard tunnel + MTU (21) |
+| `cloudlab lab stop` / `cloudlab cleanup` | ✅ | delete by ownership label only; removed every lab object, platform stayed healthy |
+| Audit log | ✅ | lab user can append, `audit.log` is append-only (`chattr +a`, truncation refused); start/stop/cleanup entries recorded |
 | Start-CloudLab.ps1 (elevated path) | ✅ | warm start: health check, loopback tunnel, browser opened non-elevated via explorer.exe; tunnel keeps running after the Start window is closed (HTTP 200) |
 | Stop-CloudLab.ps1 (elevated path) | ✅ | graceful shutdown in 7 s, tunnel closed, port 18080 released, data kept |
 | Cluster after a cold boot | ✅ | VM got a new Default Switch address (172.25.58.222 → .100); cluster healthy on the stable node address 192.168.254.10 |
@@ -37,7 +39,11 @@ install; ssh stderr notices were fatal under Windows PowerShell 5.1; Windows tar
 `.kubernetes-cni-keep` placeholder was mistaken for a foreign CNI; the doctor CNI check silently passed without
 root; NodePort check raced kube-proxy; console QuickEdit froze the installer window (now disabled per window); Start opened the browser elevated; a busy local port gave a false success; Stop tried to kill an
 elevated tunnel before elevating; after a cold start Start waited on the stale KVP address (now only an address
-whose SSH port answers is used).
+whose SSH port answers is used). Lesson run: Pods raced the namespace→subnet binding (now pinned with
+`ovn.kubernetes.io/logical_switch`); busybox ping needs root (checks use TCP); Kube-OVN v1.17 changed the
+`kubectl ko` syntax (`exec nbctl --`, `trace pod/<p> -n <ns> --target`); restarting FRR killed its container
+(bgpd now enabled at start); netns verify needed sudo; audit log was not writable by the lab user; `lab stop`
+deleted by file instead of by label.
 
 
 ## Written but NOT verified in a real environment
@@ -48,9 +54,8 @@ whose SSH port answers is used).
 | Cold Start-CloudLab with the stale-address fix in one run | 🟡 | The fix was tested against the reproduced stale/new addresses; a full Stop → cold Start cycle with the new code is still to be observed |
 | Start/Stop without UAC via Hyper-V Administrators (after sign-out) | 🟡 | Group membership added; not yet effective in the tested session |
 | Update-CloudLab.ps1 / Uninstall-CloudLab.ps1 | 🟡 | Parse-checked only |
-| `cloudlab lab start/verify/stop/cleanup` | 🟡 | `lab list` and lesson 5 verify ran; other lab subcommands not yet exercised |
 | Pinned optional versions (KubeVirt v1.6.0, ingress-nginx chart 4.12.1) | 🟡 | Not installed yet (on-demand per lesson) |
-| LIVE manifests and verify.sh for lessons 2, 4, 6, 9, 11, 16, 18, 21 | 🟡 | Written against the Kube-OVN CRD reference; not yet applied to the cluster (lesson 5 verified) |
+| Lessons 22 (ingress-nginx) and 28 (KubeVirt) optional-component installs via `cloudlab lab start` | 🟡 | Not run |
 
 ## Not implemented
 

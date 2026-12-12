@@ -123,9 +123,9 @@ cl-web → cl-db:5432   timed out
 ## 故障排查
 
 ```bash
-kubectl ko nbctl pg-list | grep cl-sg
-kubectl ko nbctl acl-list pg.cl.sg.db   # 名称以实际 Port Group 为准
-kubectl ko trace cl-aws-public/cl-web 10.10.2.20 tcp 5432
+kubectl ko exec nbctl -- pg-list | grep cl-sg
+kubectl ko exec nbctl -- acl-list pg.cl.sg.db   # 名称以实际 Port Group 为准
+kubectl ko trace pod/cl-web -n cl-aws-public --target 10.10.2.20 --protocol tcp --dst-port 5432
 ```
 
 ## 课后练习

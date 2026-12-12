@@ -19,6 +19,13 @@ case "$profile" in lite|standard|full) ;; *) cl_die "invalid profile: $profile" 
 
 cl_load_versions
 mkdir -p "$CL_STATE_DIR/steps" "$CL_LOG_DIR"
+# Audit log: the lab user (group cloudlab) may append, nobody may rewrite or truncate it.
+if getent group cloudlab >/dev/null; then
+  chgrp cloudlab "$CL_LOG_DIR" && chmod 0775 "$CL_LOG_DIR"
+  touch "$CL_LOG_DIR/audit.log"
+  chgrp cloudlab "$CL_LOG_DIR/audit.log" && chmod 0664 "$CL_LOG_DIR/audit.log"
+  chattr +a "$CL_LOG_DIR/audit.log" 2>/dev/null || cl_warn "could not make audit.log append-only (chattr +a)"
+fi
 exec > >(tee -a "$CL_LOG_DIR/provision.log") 2>&1
 export DEBIAN_FRONTEND=noninteractive
 export KUBECONFIG=/etc/kubernetes/admin.conf

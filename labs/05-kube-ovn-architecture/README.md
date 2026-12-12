@@ -73,8 +73,8 @@ kubectl -n kube-system get pods -l app=kube-ovn-controller
 kubectl -n kube-system get pods -o wide | grep -E 'ovn|ovs'
 kubectl get vpc
 kubectl get subnet
-kubectl ko nbctl show | head -40
-kubectl ko sbctl show
+kubectl ko exec nbctl -- show | head -40
+kubectl ko exec sbctl -- show
 ls /etc/cni/net.d/
 ```
 
@@ -94,7 +94,7 @@ KUBEOVN_JOIN_CIDR=100.64.0.0/16
 
 ## 命令解释
 
-- `kubectl ko`：Kube-OVN 提供的 kubectl 插件，`nbctl` / `sbctl` 直接查询 OVN 数据库。
+- `kubectl ko`：Kube-OVN 提供的 kubectl 插件，`kubectl ko exec nbctl -- ...` / `exec sbctl -- ...` 直接查询 OVN 数据库（Kube-OVN v1.17 起的语法）。
 - `/etc/cni/net.d/`：应只有 Kube-OVN 的配置文件（`01-kube-ovn.conflist`）。
 
 ## 预期执行结果
@@ -125,14 +125,14 @@ bash labs/05-kube-ovn-architecture/verify.sh
 ## 故障排查
 
 ```bash
-kubectl ko diagnose all
+kubectl ko diagnose cluster
 kubectl -n kube-system logs deploy/kube-ovn-controller --tail=50
-kubectl ko trace <namespace>/<pod> <dst-ip> icmp
+kubectl ko trace pod/<pod> -n <namespace> --target <dst-ip> --protocol icmp
 ```
 
 ## 课后练习
 
-1. 用 `kubectl ko nbctl lr-list` 和 `ls-list` 找出 ovn-default 对应的逻辑交换机。
+1. 用 `kubectl ko exec nbctl -- lr-list` 和 `ls-list` 找出 ovn-default 对应的逻辑交换机。
 2. 创建一个 Pod，用 `kubectl get ip` 找到它的 IP 记录。
 3. 在 Topology 页面中找到与 OVN 逻辑路由器对应的模拟 VPC。
 

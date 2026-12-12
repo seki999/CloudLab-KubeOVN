@@ -61,8 +61,8 @@ CloudLab 安装脚本创建的是单节点集群，同节点流量不经过隧�
 ## 操作命令
 
 ```bash
-kubectl ko vsctl <node> show
-kubectl ko ofctl <node> dump-flows br-int | head
+kubectl ko exec vsctl --node <node> -- show
+kubectl ko exec ofctl --node <node> -- dump-flows br-int | head
 ip link show genev_sys_6081
 sudo tcpdump -ni eth0 udp port 6081 -c 5
 kubectl exec <pod> -- cat /sys/class/net/eth0/mtu
@@ -80,7 +80,7 @@ args:
 
 ## 命令解释
 
-- `kubectl ko vsctl <node> show`：查看节点 OVS 网桥和端口。
+- `kubectl ko exec vsctl --node <node> -- show`：查看节点 OVS 网桥和端口。
 - `dump-flows br-int`：查看 OpenFlow 流表。
 - `genev_sys_6081`：OVS 创建的 Geneve 隧道设备。
 
@@ -105,7 +105,7 @@ kubectl exec <pod-a> -- ping -c 2 -M do -s 1472 <pod-b-ip>   # 应失败：超�
 ## 故障排查
 
 ```bash
-kubectl ko trace <ns>/<pod> <dst-ip> icmp
+kubectl ko trace pod/<pod> -n <ns> --target <dst-ip> --protocol icmp
 kubectl -n kube-system logs ds/ovs-ovn | grep -i tunnel
 ```
 

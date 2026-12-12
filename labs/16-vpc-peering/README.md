@@ -71,8 +71,8 @@ spec:
 
 ```bash
 kubectl apply -f labs/16-vpc-peering/manifests/peering.yaml
-kubectl ko nbctl lr-route-list cl-aws-tokyo
-kubectl -n cl-aws-private exec cl-app -- ping -c 3 10.20.2.10
+kubectl ko exec nbctl -- lr-route-list cl-aws-tokyo
+kubectl -n cl-aws-private exec cl-app -- sh -c "nc -w 3 10.20.2.10 8080 </dev/null && echo reachable"
 bash labs/16-vpc-peering/verify.sh
 ```
 
@@ -107,8 +107,8 @@ TTL 减 2，说明经过了两个逻辑路由器。
 ## 故障排查
 
 ```bash
-kubectl ko nbctl lrp-list cl-aws-tokyo
-kubectl ko trace cl-aws-private/cl-app 10.20.2.10 icmp
+kubectl ko exec nbctl -- lrp-list cl-aws-tokyo
+kubectl ko trace pod/cl-app -n cl-aws-private --target 10.20.2.10 --protocol icmp
 ```
 
 ## 课后练习

@@ -133,8 +133,9 @@ cmd_lab() {
       cl_assert_lab_context
       local d; d="$(lab_dir "$1")"
       [ -d "$d/manifests" ] || { echo "nothing to stop"; return 0; }
-      cl_audit "lab stop $(basename "$d")"
-      kubectl delete -f "$d/manifests/" --ignore-not-found ;;
+      local n="$1"; shift
+      # Delete by ownership label only (never by file), with the usual listing and confirmation.
+      cmd_cleanup --lab "$n" "$@" ;;
     *) cl_die "usage: cloudlab lab list|start|verify|stop <n>" ;;
   esac
 }

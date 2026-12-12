@@ -64,7 +64,7 @@ liveLab: true
 ```bash
 kubectl apply -f labs/09-route-tables-lpm/manifests/static-routes.yaml
 kubectl get vpc cl-aws-tokyo -o jsonpath='{.spec.staticRoutes}' | jq
-kubectl ko nbctl lr-route-list cl-aws-tokyo
+kubectl ko exec nbctl -- lr-route-list cl-aws-tokyo
 ```
 
 ## 配置文件
@@ -113,8 +113,8 @@ Route Table <main>:
 ## 故障排查
 
 ```bash
-kubectl ko nbctl lr-route-list cl-aws-tokyo
-kubectl ko trace cl-aws-private/cl-app 10.20.2.10 icmp
+kubectl ko exec nbctl -- lr-route-list cl-aws-tokyo
+kubectl ko trace pod/cl-app -n cl-aws-private --target 10.20.2.10 --protocol icmp
 ```
 
 ## 课后练习

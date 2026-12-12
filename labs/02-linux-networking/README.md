@@ -104,7 +104,7 @@ network:
 ## 自动化验证
 
 ```bash
-bash labs/02-linux-networking/verify.sh
+cloudlab lab verify 2
 ```
 
 脚本检查两个 namespace 是否存在且能互相 ping 通。
