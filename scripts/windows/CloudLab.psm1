@@ -205,18 +205,31 @@ function Invoke-ClSsh {
   if ($code -ne 0) { throw "Remote command failed (exit $code): $Command" }
 }
 
+function Test-ClTcpPort {
+  param([string]$Address, [int]$Port, [int]$TimeoutMs = 1500)
+  $client = New-Object Net.Sockets.TcpClient
+  try {
+    $task = $client.ConnectAsync($Address, $Port)
+    return ($task.Wait($TimeoutMs) -and $client.Connected)
+  } catch { return $false } finally { $client.Dispose() }
+}
+
 # Finds the VM's IPv4 address (Hyper-V KVP data first, then Default Switch DNS name).
 function Get-ClVmAddress {
   param([string]$VmName, [int]$TimeoutSec = 600)
   $deadline = (Get-Date).AddSeconds($TimeoutSec)
   while ((Get-Date) -lt $deadline) {
-    $ips = @(Get-VMNetworkAdapter -VMName $VmName -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddresses } |
+    # Right after a cold start Hyper-V KVP data can still report the address from the previous
+    # boot (the Default Switch hands out a new one), so only an address where SSH answers counts.
+    $candidates = @(Get-VMNetworkAdapter -VMName $VmName -ErrorAction SilentlyContinue | ForEach-Object { $_.IPAddresses } |
       Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' -and $_ -notlike '169.254.*' })
-    if ($ips.Count -gt 0) { return $ips[0] }
     try {
-      $dns = Resolve-DnsName -Name "$($VmName.ToLowerInvariant()).mshome.net" -Type A -ErrorAction Stop | Select-Object -First 1
-      if ($dns.IPAddress) { return $dns.IPAddress }
+      $dns = Resolve-DnsName -Name "$($VmName.ToLowerInvariant()).mshome.net" -Type A -DnsOnly -ErrorAction Stop
+      $candidates += @($dns | Where-Object { $_.IPAddress } | ForEach-Object { $_.IPAddress })
     } catch { }
+    foreach ($ip in ($candidates | Select-Object -Unique)) {
+      if (Test-ClTcpPort -Address $ip -Port 22) { return $ip }
+    }
     Start-Sleep -Seconds 5
   }
   throw "Could not determine the IP address of VM '$VmName' within $TimeoutSec s."
