@@ -72,7 +72,8 @@ browser http://127.0.0.1:18080/#/live
   `go.sum`), run from a hostPath binary on a distroless static image as UID 65532, read-only root FS.
 - **Endpoints** (no shell, no generic proxy): `GET health|state|labs|executions|audit`,
   `POST plans` (`apply` from a lesson number or a manifest, `destroy` by lab label, `rollback` of an
-  execution), `GET plans/{id}`, `POST plans/{id}/execute` with the plan's confirmation code.
+  execution), `GET plans/{id}`, `POST plans/{id}/execute` with the plan's confirmation code,
+  `POST probes` / `GET probes` (diagnostics, below).
 - **Plan**: manifests pass `internal/guard` (kind allowlist, `cl-*` names/namespaces, ownership labels
   stamped, pod rules: limits required, no host namespaces/hostPath/privileged/hostPort, capability
   allowlist, ClusterIP services only, size/object/pod caps), then a server-side apply **dry run** per
@@ -85,6 +86,13 @@ browser http://127.0.0.1:18080/#/live
   Afterwards Pods, Deployments and Subnets are polled until Ready (bounded).
 - **Destroy** selects `cloudlab.io/managed=true,cloudlab.io/lab=<lab>,cloudlab.io/system!=true` and
   deletes with a UID precondition. Lesson `verify.sh` scripts stay in the CLI (`cloudlab lab verify`).
+- **Diagnostics** (`internal/probe`): `ping`, `tcp` (busybox `nc`) or `traceroute` from a lab pod to an
+  IPv4 address. There is no `pods/exec`: the API creates a short-lived pod (`cl-probe-<id>`, labelled
+  `cloudlab.io/probe=true`, 100m/32Mi limits, all capabilities dropped except `NET_RAW`, 40 s deadline)
+  in the source pod's namespace with the source's `logical_switch`, `security_groups` and
+  `port_security` annotations, so it sees the network like the source pod but with its own IP. The
+  command is a fixed argv built from the validated type/IP/port; the output comes from `pods/log`; the
+  pod is deleted afterwards (and leftovers on API start). One probe at a time; each is audited.
 - Hybrid mode sends the Kube-OVN YAML that Terraform Studio generates from the browser topology through
   the same plan/confirm path. It uses server-side apply, **not** `terraform plan/apply`.
 

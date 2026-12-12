@@ -118,6 +118,35 @@ export interface AuditEntry {
   detail?: string;
 }
 
+export type ProbeType = 'ping' | 'tcp' | 'traceroute';
+
+export interface ProbeRequest {
+  namespace: string;
+  pod: string;
+  type: ProbeType;
+  target: string;
+  port?: number;
+}
+
+export interface ProbeResult {
+  id: string;
+  type: ProbeType;
+  source: string;
+  sourceIP: string;
+  probeIP: string;
+  subnet?: string;
+  securityGroups?: string;
+  target: string;
+  port?: number;
+  command: string;
+  ok: boolean;
+  exitCode: number;
+  output: string;
+  note?: string;
+  startedAt: string;
+  finishedAt: string;
+}
+
 export type PlanRequest =
   | { action: 'apply'; labId: string; lab?: string }
   | { action: 'apply'; manifest: string; lab: string }
@@ -184,6 +213,8 @@ export const liveApi = {
   execute: (planId: string, confirm: string) => call<Execution>('POST', `/plans/${encodeURIComponent(planId)}/execute`, { confirm }),
   executions: () => call<Execution[]>('GET', '/executions'),
   audit: (limit = 30) => call<AuditEntry[]>('GET', `/audit?limit=${limit}`),
+  probe: (req: ProbeRequest) => call<ProbeResult>('POST', '/probes', req),
+  probes: () => call<ProbeResult[]>('GET', '/probes'),
 };
 
 export function refString(r: Ref): string {

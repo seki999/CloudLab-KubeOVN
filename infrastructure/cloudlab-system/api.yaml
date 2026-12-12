@@ -30,6 +30,7 @@ spec:
             - -labs-dir=/labs
             - -data-dir=/data
             - -audit-log=/audit/audit.log
+            - -probe-image=__PROBE_IMAGE__
             # same names nginx accepts (loopback is always allowed) plus the in-cluster service names
             - -allowed-hosts=192.168.254.10,cloudlab-api,cloudlab-api.cloudlab-system,cloudlab-api.cloudlab-system.svc
           ports: [{ containerPort: 8787 }]

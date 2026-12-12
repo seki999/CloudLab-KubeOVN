@@ -22,6 +22,10 @@ rules:
   - apiGroups: [""]
     resources: [nodes]
     verbs: [get, list]
+  # output of the API's own diagnostic probe pods (no pods/exec, no pods/attach)
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
   # lab objects (allowlist mirrors services/api/internal/guard)
   - apiGroups: [""]
     resources: [namespaces, pods, services, configmaps, resourcequotas, limitranges]

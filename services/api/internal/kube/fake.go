@@ -21,6 +21,9 @@ type Fake struct {
 	seq      int
 	ApplyErr map[string]error // by object name
 	Calls    []string
+	// PodRun, when set, finishes created Pods immediately: phase, exit code, log.
+	PodRun func(pod *unstructured.Unstructured) (string, int64, string)
+	logs   map[string]string
 }
 
 func NewFake() *Fake {
@@ -71,6 +74,18 @@ func (f *Fake) Apply(_ context.Context, obj *unstructured.Unstructured, dryRun b
 	if dryRun {
 		return c, nil
 	}
+	if f.PodRun != nil && c.GetKind() == "Pod" {
+		phase, code, log := f.PodRun(c)
+		_ = unstructured.SetNestedField(c.Object, phase, "status", "phase")
+		_ = unstructured.SetNestedField(c.Object, "10.10.1.99", "status", "podIP")
+		_ = unstructured.SetNestedSlice(c.Object, []interface{}{map[string]interface{}{"name": "probe", "state": map[string]interface{}{"terminated": map[string]interface{}{"exitCode": code}}}}, "status", "containerStatuses")
+		f.mu.Lock()
+		if f.logs == nil {
+			f.logs = map[string]string{}
+		}
+		f.logs[c.GetNamespace()+"/"+c.GetName()] = log
+		f.mu.Unlock()
+	}
 	return f.Put(c), nil
 }
 
@@ -109,3 +124,12 @@ func (f *Fake) List(_ context.Context, gvk schema.GroupVersionKind, selector str
 }
 
 func (f *Fake) Version(context.Context) (string, error) { return "v1.34.13-fake", nil }
+
+func (f *Fake) Logs(_ context.Context, namespace, pod string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if l, ok := f.logs[namespace+"/"+pod]; ok {
+		return l, nil
+	}
+	return "", fmt.Errorf("no log for %s/%s", namespace, pod)
+}

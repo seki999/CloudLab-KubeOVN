@@ -59,12 +59,14 @@ deleted by file instead of by label.
 | Update + rollback (lesson 9 on lesson 6's VPC) | ✅ | diff showed only `spec.staticRoutes`; verify 9 PASS; rollback removed both routes from OVN (`lr-route-list`); second rollback refused |
 | Destroy by label + rollback of the destroy after an API restart | ✅ | 7 objects deleted, platform healthy; restored from snapshots, `verify 6` PASS again |
 | Hybrid mode from the browser (Terraform Studio topology → LIVE LAB page) | ✅ | 44-object plan passed server dry run; executed with the code in the UI; 10 subnets Ready, 10 pods Ready at the planned IPs (10.10.1.10 … 10.40.2.10); destroyed by label from the UI (44 items) |
+| Live diagnostics (probe pods) on lesson 11 | ✅ | TCP `cl-app-sg → 10.10.2.20:5432` established (probe placed in `cl-sg-app`), `cl-web → 10.10.2.20:5432` failed, same as `cloudlab lab verify 11` (PASS); ping 3/3; traceroute `10.10.1.1 → 10.10.2.2`; target `10.10.2.2; id` and source in kube-system refused (400); no probe pod left; start/finish of each probe in the audit log; also run from the Packet Journey page in the browser |
 | Request protections on the real proxy | ✅ | foreign Host → 421 (nginx); POST without `X-CloudLab-Request` → 403 |
 
 Bugs found on the real cluster and fixed: the API rejected the VM-internal Host the doctor uses; Kube-OVN
 v1.17 names the resource `security-groups`; the admission policy errored on cluster-scoped requests
 (no `namespace` key) and, failing closed, blocked legitimate lab objects; Studio pods need
-`NET_BIND_SERVICE`; the audit panel lost history on restart (now reloaded from the file).
+`NET_BIND_SERVICE`; the audit panel lost history on restart (now reloaded from the file); the probe
+panel showed raw i18n keys (strings were outside the `live` block; an e2e assertion now catches it).
 
 ## Written but NOT verified in a real environment
 
@@ -83,7 +85,7 @@ v1.17 names the resource `security-groups`; the admission policy errored on clus
 | Area | Status |
 | --- | --- |
 | `terraform plan/apply` driven by the backend (the API applies Kube-OVN YAML with server-side apply instead) | ⏳ |
-| Live diagnostics in Packet Journey (predefined ping / traceroute / tcpdump through the API) | ⏳ |
+| Packet capture (tcpdump) and OVN `ovn-trace` through the API; probes are ping / TCP / traceroute only | ⏳ |
 | Lesson `verify.sh` through the API (still `cloudlab lab verify` in the VM) | ⏳ |
 | Real fault injection, VPC NAT gateway labs, automated APISIX/Knative/Prometheus installs | ⏳ Phase 3–4 |
 | 3D topology, capstone device simulator, AI tutor | ⏳ Phase 5 (UI shows them as planned/disabled) |

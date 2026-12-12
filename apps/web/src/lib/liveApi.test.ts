@@ -36,6 +36,18 @@ describe('liveApi', () => {
     await expect(liveApi.state()).rejects.toBeInstanceOf(LiveUnavailableError);
   });
 
+  it('posts probes as structured fields with the CSRF header', async () => {
+    const f = respond(200, { id: 'ab12cd34', ok: true, output: '3 packets received' });
+    vi.stubGlobal('fetch', f);
+    const r = await liveApi.probe({ namespace: 'cl-lesson06', pod: 'aws-web', type: 'tcp', target: '10.10.2.2', port: 80 });
+    expect(r.ok).toBe(true);
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe('/api/v1/probes');
+    expect(init?.method).toBe('POST');
+    expect((init?.headers as Record<string, string>)['X-CloudLab-Request']).toBe('1');
+    expect(JSON.parse(init?.body as string)).toEqual({ namespace: 'cl-lesson06', pod: 'aws-web', type: 'tcp', target: '10.10.2.2', port: 80 });
+  });
+
   it('treats a network failure as unavailable', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
     await expect(liveApi.health()).rejects.toBeInstanceOf(LiveUnavailableError);

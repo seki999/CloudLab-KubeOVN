@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { generateKubeOvnManifests } from '@cloudlab/terraform-generator';
 import { LiveApiError, liveApi, refString } from '@/lib/liveApi';
 import type { AuditEntry, Execution, LabManifest, LiveState, Plan, PlanRequest } from '@/lib/liveApi';
+import LiveProbePanel from '@/components/LiveProbePanel.vue';
 import { useLiveStore } from '@/stores/live';
 import { useTopologyStore } from '@/stores/topology';
 
@@ -297,6 +298,8 @@ onMounted(async () => {
           </table>
         </template>
       </div>
+
+      <div style="margin-top: 16px"><LiveProbePanel :state="state" /></div>
 
       <div class="grid cols-2" style="margin-top: 16px">
         <div class="card stack">

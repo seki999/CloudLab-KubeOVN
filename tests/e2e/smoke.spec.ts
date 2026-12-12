@@ -105,6 +105,15 @@ test('LIVE LAB page shows no data and explains why when there is no backend', as
   await expect(page.getByTestId('live-status')).toContainText('LIVE LAB');
 });
 
+test('packet journey shows no real diagnostics without a backend', async ({ page }) => {
+  await page.goto('./#/packet');
+  await expect(page.getByTestId('live-probe-offline')).toBeVisible();
+  // real translations, not raw i18n keys
+  await expect(page.getByTestId('live-probe')).not.toContainText('live.probe.');
+  await expect(page.getByTestId('probe-run')).toHaveCount(0);
+  await expect(page.getByTestId('probe-result')).toHaveCount(0);
+});
+
 test('terraform studio links its plan to the LIVE LAB page', async ({ page }) => {
   await page.goto('./#/terraform');
   await page.getByTestId('studio-live-plan').click();

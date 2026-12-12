@@ -6,6 +6,7 @@ import { APP_PROTOCOLS, INTERNET_CLIENT_IP } from '@cloudlab/network-simulator';
 import type { AppProtocol, PacketResult } from '@cloudlab/network-simulator';
 import ModeBadge from '@/components/ModeBadge.vue';
 import PacketPlayer from '@/components/PacketPlayer.vue';
+import LiveProbePanel from '@/components/LiveProbePanel.vue';
 import { vpcName } from '@/lib/topo-helpers';
 import { useTopologyStore } from '@/stores/topology';
 
@@ -130,11 +131,9 @@ function run() {
       </details>
     </div>
 
-    <div class="card" style="margin-top: 12px">
-      <h3>LIVE LAB diagnostics <span class="badge live">LIVE LAB</span></h3>
-      <p class="muted small">真实模式（Phase 2）将在这里展示后端执行的 ping / traceroute / curl / tcpdump 结果（只允许预定义的诊断命令，不提供任意 Shell）。当前未连接后端，因此不显示任何真实诊断数据。</p>
-      <pre class="mono small faint">kubectl --context cloudlab -n cl-aws-private-1a exec aws-app-1 -- ping -c 3 10.20.2.10
-kubectl --context cloudlab ko trace cl-aws-private-1a/aws-app-1 10.20.2.10 icmp</pre>
+    <div style="margin-top: 12px">
+      <p class="muted small">{{ t('packet.liveNote') }}</p>
+      <LiveProbePanel />
     </div>
   </div>
 </template>

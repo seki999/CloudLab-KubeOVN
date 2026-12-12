@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/guard"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -18,6 +19,7 @@ import (
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/discovery/cached/memory"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/restmapper"
 	"k8s.io/client-go/tools/clientcmd"
@@ -39,6 +41,8 @@ type Cluster interface {
 	List(ctx context.Context, gvk schema.GroupVersionKind, selector string) ([]unstructured.Unstructured, error)
 	// Version returns the API server version, e.g. v1.34.13.
 	Version(ctx context.Context) (string, error)
+	// Logs returns the (size-capped) log of a pod's only container.
+	Logs(ctx context.Context, namespace, pod string) (string, error)
 }
 
 // Config selects how to reach the cluster.
@@ -85,6 +89,7 @@ func RestConfig(c Config) (*rest.Config, string, error) {
 
 // Real implements Cluster with the dynamic client.
 type Real struct {
+	core   kubernetes.Interface
 	dyn    dynamic.Interface
 	disc   discovery.DiscoveryInterface
 	mu     sync.Mutex
@@ -104,7 +109,11 @@ func New(rc *rest.Config) (*Real, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Real{dyn: dyn, disc: dc, mapper: restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(dc))}, nil
+	core, err := kubernetes.NewForConfig(rc)
+	if err != nil {
+		return nil, err
+	}
+	return &Real{core: core, dyn: dyn, disc: dc, mapper: restmapper.NewDeferredDiscoveryRESTMapper(memory.NewMemCacheClient(dc))}, nil
 }
 
 func (r *Real) mapping(gvk schema.GroupVersionKind) (*meta.RESTMapping, error) {
@@ -198,3 +207,9 @@ func (r *Real) Version(ctx context.Context) (string, error) {
 }
 
 func typesUID(s string) k8stypes.UID { return k8stypes.UID(s) }
+
+func (r *Real) Logs(ctx context.Context, namespace, pod string) (string, error) {
+	limit := int64(64 * 1024)
+	b, err := r.core.CoreV1().Pods(namespace).GetLogs(pod, &corev1.PodLogOptions{LimitBytes: &limit}).DoRaw(ctx)
+	return string(b), err
+}

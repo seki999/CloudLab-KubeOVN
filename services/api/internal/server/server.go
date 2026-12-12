@@ -20,6 +20,7 @@ import (
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/guard"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/labs"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/probe"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/state"
 )
 
@@ -31,6 +32,7 @@ const maxBody = 1 << 20 // 1 MiB
 // Server holds the handlers' dependencies.
 type Server struct {
 	Engine  *engine.Engine
+	Probe   *probe.Runner
 	Cluster kube.Cluster
 	Audit   *audit.Log
 	LabsDir string
@@ -50,6 +52,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/plans/{id}/execute", s.execute)
 	mux.HandleFunc("GET /api/v1/executions", s.executions)
 	mux.HandleFunc("GET /api/v1/audit", s.audit)
+	mux.HandleFunc("POST /api/v1/probes", s.runProbe)
+	mux.HandleFunc("GET /api/v1/probes", s.probes)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { fail(w, http.StatusNotFound, "no such endpoint") })
 	return s.protect(mux)
 }
@@ -323,4 +327,35 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 		n = 50
 	}
 	reply(w, http.StatusOK, s.Audit.Recent(n))
+}
+
+func (s *Server) runProbe(w http.ResponseWriter, r *http.Request) {
+	if s.Probe == nil {
+		fail(w, http.StatusNotImplemented, "probes are not configured")
+		return
+	}
+	var req probe.Request
+	if err := decode(r, &req); err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	res, err := s.Probe.Run(ctx, req, remote(r))
+	switch {
+	case err == nil:
+		reply(w, http.StatusOK, res)
+	case errors.Is(err, probe.ErrBusy):
+		fail(w, http.StatusLocked, err.Error())
+	default:
+		fail(w, http.StatusBadRequest, err.Error())
+	}
+}
+
+func (s *Server) probes(w http.ResponseWriter, _ *http.Request) {
+	if s.Probe == nil {
+		reply(w, http.StatusOK, []probe.Result{})
+		return
+	}
+	reply(w, http.StatusOK, s.Probe.Recent())
 }

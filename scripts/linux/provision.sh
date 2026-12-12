@@ -197,7 +197,7 @@ if ! kubectl -n cloudlab-system wait --for=condition=complete job/cloudlab-api-b
   kubectl -n cloudlab-system logs job/cloudlab-api-build --tail=80 || true
   cl_die "API build failed"
 fi
-sed -e "s#__API_RUN_IMAGE__#${API_RUN_IMAGE}#" -e "s#__KUBEOVN_JOIN_CIDR__#${KUBEOVN_JOIN_CIDR}#" \
+sed -e "s#__API_RUN_IMAGE__#${API_RUN_IMAGE}#" -e "s#__KUBEOVN_JOIN_CIDR__#${KUBEOVN_JOIN_CIDR}#" -e "s#__PROBE_IMAGE__#${PROBE_IMAGE}#" \
   "$CL_SRC/infrastructure/cloudlab-system/api.yaml" | kubectl apply -f -
 kubectl -n cloudlab-system rollout restart deploy/cloudlab-api
 kubectl -n cloudlab-system rollout status deploy/cloudlab-api --timeout=300s

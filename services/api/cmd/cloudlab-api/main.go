@@ -23,6 +23,7 @@ import (
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/audit"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/engine"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/probe"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/server"
 )
 
@@ -35,6 +36,7 @@ func main() {
 	dataDir := flag.String("data-dir", "", "directory for execution records (empty: memory only)")
 	auditPath := flag.String("audit-log", "", "append-only audit log file (empty: stdout only)")
 	allowedHosts := flag.String("allowed-hosts", "cloudlab-api", "comma-separated extra Host values accepted besides loopback")
+	probeImage := flag.String("probe-image", "", "image for diagnostic probe pods (busybox; pinned in versions.env); empty disables probes")
 	version := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 	if *version {
@@ -73,7 +75,16 @@ func main() {
 			hosts = append(hosts, h)
 		}
 	}
-	srv := &server.Server{Engine: eng, Cluster: cluster, Audit: al, LabsDir: *labsDir, Target: target, AllowedHosts: hosts}
+	var pr *probe.Runner
+	if *probeImage != "" {
+		pr = &probe.Runner{C: cluster, Audit: al, Image: *probeImage, Timeout: 60 * time.Second, Every: time.Second}
+		cctx, ccancel := context.WithTimeout(context.Background(), 20*time.Second)
+		if n := pr.Cleanup(cctx); n > 0 {
+			log.Printf("removed %d leftover probe pod(s)", n)
+		}
+		ccancel()
+	}
+	srv := &server.Server{Engine: eng, Probe: pr, Cluster: cluster, Audit: al, LabsDir: *labsDir, Target: target, AllowedHosts: hosts}
 	hs := &http.Server{
 		Addr:              *listen,
 		Handler:           srv.Handler(),

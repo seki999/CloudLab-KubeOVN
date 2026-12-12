@@ -6,10 +6,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/audit"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/engine"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/probe"
 )
 
 func newServer(t *testing.T) http.Handler {
@@ -18,7 +20,8 @@ func newServer(t *testing.T) http.Handler {
 	a, _ := audit.Open("")
 	e, _ := engine.New(f, a, "")
 	e.CheckTimeout = 0
-	s := &Server{Engine: e, Cluster: f, Audit: a, LabsDir: "../../../../labs", Target: "fake", AllowedHosts: []string{"cloudlab-api"}}
+	pr := &probe.Runner{C: f, Audit: a, Image: "busybox:1.36", Timeout: time.Second, Every: time.Millisecond}
+	s := &Server{Engine: e, Probe: pr, Cluster: f, Audit: a, LabsDir: "../../../../labs", Target: "fake", AllowedHosts: []string{"cloudlab-api"}}
 	return s.Handler()
 }
 
@@ -61,6 +64,10 @@ func TestRequestProtections(t *testing.T) {
 		{"bad lesson id", "POST", "/api/v1/plans", `{"action":"apply","labId":"../../etc"}`, jsonHdr, 400},
 		{"unsafe manifest", "POST", "/api/v1/plans", `{"action":"apply","lab":"lesson99","manifest":"apiVersion: v1\nkind: Namespace\nmetadata: {name: kube-system}\n"}`, jsonHdr, 422},
 		{"lesson plan", "POST", "/api/v1/plans", `{"action":"apply","labId":"6"}`, jsonHdr, 201},
+		{"probe without csrf header", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1"}`, map[string]string{"Content-Type": "application/json"}, 403},
+		{"probe shell injection", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1;id"}`, jsonHdr, 400},
+		{"probe unknown field", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1","args":["-f"]}`, jsonHdr, 400},
+		{"probe history", "GET", "/api/v1/probes", "", nil, 200},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
