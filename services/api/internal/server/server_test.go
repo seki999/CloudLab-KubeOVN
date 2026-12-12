@@ -68,6 +68,10 @@ func TestRequestProtections(t *testing.T) {
 		{"probe shell injection", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1;id"}`, jsonHdr, 400},
 		{"probe unknown field", "POST", "/api/v1/probes", `{"namespace":"cl-a","pod":"p","type":"ping","target":"10.0.0.1","args":["-f"]}`, jsonHdr, 400},
 		{"probe history", "GET", "/api/v1/probes", "", nil, 200},
+		{"fault list", "GET", "/api/v1/faults", "", nil, 200},
+		{"fault plan", "POST", "/api/v1/plans", `{"action":"fault","faultId":"11/sg-db-open"}`, jsonHdr, 201},
+		{"fault id is not a path", "POST", "/api/v1/plans", `{"action":"fault","faultId":"../../etc/passwd"}`, jsonHdr, 400},
+		{"unknown fault", "POST", "/api/v1/plans", `{"action":"fault","faultId":"11/nope"}`, jsonHdr, 404},
 		{"verify without csrf header", "POST", "/api/v1/labs/11/verify", `{}`, map[string]string{"Content-Type": "application/json"}, 403},
 		{"verify lesson without api checks", "POST", "/api/v1/labs/18/verify", `{}`, jsonHdr, 404},
 		{"verify path is a number only", "POST", "/api/v1/labs/..%2f..%2fetc/verify", `{}`, jsonHdr, 404},
@@ -108,5 +112,16 @@ func TestPlanExecuteFlow(t *testing.T) {
 	w = do(h, "GET", "/api/v1/state", "", nil)
 	if !strings.Contains(w.Body.String(), `"source":"live"`) {
 		t.Fatalf("state: %s", w.Body.String())
+	}
+}
+
+func TestFaultPlansAreMarkedInTheAuditLog(t *testing.T) {
+	h := newServer(t)
+	w := do(h, "POST", "/api/v1/plans", `{"action":"fault","faultId":"11/sg-db-open"}`, jsonHdr)
+	if w.Code != 201 || !strings.Contains(w.Body.String(), `"source":"fault 11/sg-db-open`) {
+		t.Fatalf("plan: %d %s", w.Code, w.Body.String())
+	}
+	if w := do(h, "GET", "/api/v1/audit", "", nil); !strings.Contains(w.Body.String(), "source=fault 11/sg-db-open") {
+		t.Fatalf("audit does not say this was a fault: %s", w.Body.String())
 	}
 }

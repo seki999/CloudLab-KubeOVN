@@ -1,0 +1,30 @@
+# LIVE fault: the Service selects no pods.
+title:
+  zh: Service 的选择器拼错了
+  en: Service selector typo
+  ja: Service のセレクターのタイプミス
+symptom:
+  zh: Deployment web 显示 2/2 可用，但访问 Service web 失败；Service 没有任何端点。
+  en: Deployment web shows 2/2 available, but the Service web does not answer; it has no endpoints.
+  ja: Deployment web は 2/2 で利用可能ですが、Service web に接続できません。エンドポイントがありません。
+hint:
+  zh: Service 通过 spec.selector 匹配 Pod 标签。对比 Service web 的选择器和 Deployment 模板里的标签。
+  en: A Service matches pod labels with spec.selector. Compare the selector of Service web with the labels in the Deployment's pod template.
+  ja: Service は spec.selector で Pod のラベルに一致させます。Service web のセレクターと Deployment の Pod テンプレートのラベルを比べてください。
+breaks:
+  - Service web has ready endpoints
+manifest: |
+  apiVersion: v1
+  kind: Service
+  metadata:
+    name: web
+    namespace: cl-lesson04
+    labels:
+      cloudlab.io/managed: "true"
+      cloudlab.io/lab: lesson04
+  spec:
+    selector:
+      app: wbe
+    ports:
+      - port: 80
+        targetPort: 8080

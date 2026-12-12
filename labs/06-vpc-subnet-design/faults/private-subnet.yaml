@@ -1,0 +1,30 @@
+# LIVE fault: the private subnet was isolated.
+title:
+  zh: 私有子网被设为隔离
+  en: Private subnet isolated
+  ja: プライベートサブネットが隔離されている
+symptom:
+  zh: 公有子网的 cl-web 连不上私有子网的 cl-app:8080；两个 Pod 都是 Ready，IP 也在正确的网段。
+  en: cl-web in the public subnet cannot reach cl-app:8080 in the private subnet; both pods are Ready with addresses from the right ranges.
+  ja: パブリックサブネットの cl-web からプライベートサブネットの cl-app:8080 に接続できません。両方の Pod は Ready で、IP も正しい範囲です。
+hint:
+  zh: Kube-OVN 的子网可以设为 private，只允许子网内部和 allowSubnets 中的网段访问（类似给子网加了一个默认拒绝的 NACL）。看看 cl-aws-private 的 spec.private 和 spec.allowSubnets。
+  en: A Kube-OVN subnet can be private, admitting only its own range and allowSubnets (like a default-deny NACL on the subnet). Look at spec.private and spec.allowSubnets of cl-aws-private.
+  ja: Kube-OVN のサブネットは private に設定でき、自身と allowSubnets の範囲だけを許可します（サブネットにデフォルト拒否の NACL を付けたのと同様）。cl-aws-private の spec.private と spec.allowSubnets を確認してください。
+breaks:
+  - public subnet reaches the private subnet through the VPC router (tcp/8080)
+manifest: |
+  apiVersion: kubeovn.io/v1
+  kind: Subnet
+  metadata:
+    name: cl-aws-private
+    labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+  spec:
+    vpc: cl-aws-tokyo
+    cidrBlock: 10.10.2.0/24
+    gateway: 10.10.2.1
+    protocol: IPv4
+    namespaces:
+      - cl-aws-private
+    private: true
+    allowSubnets: []

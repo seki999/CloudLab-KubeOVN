@@ -209,6 +209,15 @@ const zh = {
     imported: '导入成功',
   },
   live: {
+    fault: {
+      title: '故障注入（真实集群）',
+      intro: '把课程自己的实验对象改成一个预设的错误配置，走同样的 Plan → 确认码 → 执行流程，只影响 cl-* 实验资源并写入审计日志。注入后用「课程验证」和「真实网络诊断」排查，再修复：回滚这次执行、重新部署课程，或自己提交修正的 YAML。',
+      needs: '需要先部署第 {lesson} 课（及其依赖课程）。',
+      breaks: '注入后应失败的检查',
+      hint: '提示',
+      plan: '生成故障 Plan',
+      none: '没有可用的故障场景。',
+    },
     verify: {
       title: '课程验证（通过 API）',
       intro: '按课程的 verify.yaml 检查真实集群：对象字段、就绪状态、Pod IP、Service 端点，以及用探测 Pod 做的连通/阻断测试。不进入任何现有 Pod 执行命令。',
@@ -492,6 +501,15 @@ const en: Messages = {
     imported: 'Imported',
   },
   live: {
+    fault: {
+      title: 'Fault injection (real cluster)',
+      intro: 'Changes some of a lesson\'s own lab objects to a predefined mistake through the same plan → confirmation code → execute path; only cl-* lab resources are touched and the audit log records it. Then troubleshoot with Lesson checks and Live network diagnostics, and repair: roll back the execution, re-apply the lesson, or submit your own fixed YAML.',
+      needs: 'Lesson {lesson} (and the lessons it builds on) must be applied first.',
+      breaks: 'Checks that should fail while the fault is active',
+      hint: 'Hint',
+      plan: 'Plan this fault',
+      none: 'No fault scenarios available.',
+    },
     verify: {
       title: 'Lesson checks (through the API)',
       intro: 'Checks the real cluster against the lesson\'s verify.yaml: object fields, readiness, pod IPs, Service endpoints and reachable/blocked tests with probe pods. Nothing is executed inside existing pods.',
@@ -773,6 +791,15 @@ const ja: Messages = {
     imported: 'インポートしました',
   },
   live: {
+    fault: {
+      title: '障害注入（実クラスター）',
+      intro: 'レッスン自身のラボオブジェクトを定義済みの誤った設定に変更します。通常と同じ Plan → 確認コード → 実行の流れで、cl-* のラボリソースだけに影響し、監査ログに記録されます。注入後は「レッスン検証」と「実ネットワーク診断」で調査し、実行のロールバック、レッスンの再デプロイ、または修正した YAML の適用で復旧してください。',
+      needs: '先にレッスン {lesson}（と依存するレッスン）をデプロイしてください。',
+      breaks: '障害中に失敗するはずのチェック',
+      hint: 'ヒント',
+      plan: '障害の Plan を作成',
+      none: '利用できる障害シナリオはありません。',
+    },
     verify: {
       title: 'レッスン検証（API 経由）',
       intro: 'レッスンの verify.yaml に従って実クラスターを確認します：オブジェクトのフィールド、Ready 状態、Pod IP、Service エンドポイント、プローブ Pod による到達/遮断テスト。既存の Pod 内でコマンドは実行しません。',

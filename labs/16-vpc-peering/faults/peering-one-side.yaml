@@ -1,0 +1,30 @@
+# LIVE fault: the peering is configured on one VPC only.
+title:
+  zh: VPC 对等连接只配置了一侧
+  en: VPC peering configured on one side only
+  ja: VPC ピアリングが片側だけ設定されている
+symptom:
+  zh: AWS 风格 VPC 与 OCI 风格 VPC 之间双向都不通，两个 VPC 内部各自正常。
+  en: Traffic between the AWS-style and the OCI-style VPC fails in both directions; inside each VPC everything works.
+  ja: AWS 風 VPC と OCI 風 VPC の間で双方向とも通信できません。各 VPC の内部は正常です。
+hint:
+  zh: 对等连接需要两端都声明（就像 AWS 需要接受对等请求、OCI LPG 需要两端互连）。比较 cl-aws-tokyo 和 cl-oci-osaka 的 spec.vpcPeerings。
+  en: A peering must be declared on both ends (like accepting an AWS peering request or connecting both OCI LPGs). Compare spec.vpcPeerings of cl-aws-tokyo and cl-oci-osaka.
+  ja: ピアリングは両端で宣言する必要があります（AWS のピアリング承認や OCI LPG の相互接続と同じ）。cl-aws-tokyo と cl-oci-osaka の spec.vpcPeerings を比べてください。
+breaks:
+  - AWS VPC reaches the OCI VPC over the peering (tcp/8080)
+  - OCI VPC reaches the AWS VPC over the peering (tcp/8080)
+manifest: |
+  apiVersion: kubeovn.io/v1
+  kind: Vpc
+  metadata:
+    name: cl-aws-tokyo
+    labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson06 }
+  spec:
+    namespaces:
+      - cl-aws-public
+      - cl-aws-private
+    staticRoutes:
+      - cidr: 10.20.0.0/16
+        nextHopIP: 169.254.100.2
+        policy: policyDst

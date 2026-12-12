@@ -17,6 +17,7 @@ import (
 
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/audit"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/engine"
+	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/faults"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/guard"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/kube"
 	"github.com/seki999/CloudLab-KubeOVN/services/api/internal/labs"
@@ -49,6 +50,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/health", s.health)
 	mux.HandleFunc("GET /api/v1/state", s.state)
 	mux.HandleFunc("GET /api/v1/labs", s.labs)
+	mux.HandleFunc("GET /api/v1/faults", s.faults)
 	mux.HandleFunc("POST /api/v1/labs/{id}/verify", s.verifyLab)
 	mux.HandleFunc("POST /api/v1/plans", s.createPlan)
 	mux.HandleFunc("GET /api/v1/plans/{id}", s.getPlan)
@@ -193,7 +195,8 @@ func (s *Server) labs(w http.ResponseWriter, _ *http.Request) {
 }
 
 type planRequest struct {
-	Action      string `json:"action"`      // apply | destroy | rollback
+	Action      string `json:"action"`      // apply | fault | destroy | rollback
+	FaultID     string `json:"faultId"`     // fault: "11/sg-db-open"
 	LabID       string `json:"labId"`       // apply: lesson number whose manifests to use
 	Manifest    string `json:"manifest"`    // apply: YAML from the console (e.g. Terraform Studio)
 	Lab         string `json:"lab"`         // cloudlab.io/lab value (apply default label / destroy target)
@@ -255,12 +258,29 @@ func (s *Server) createPlan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p, err = s.Engine.PlanApply(ctx, objs, lab, source)
+	case "fault":
+		f, ferr := faults.Find(s.LabsDir, req.FaultID)
+		if ferr != nil {
+			code := http.StatusBadRequest
+			if errors.Is(ferr, faults.ErrNotFound) {
+				code = http.StatusNotFound
+			}
+			fail(w, code, ferr.Error())
+			return
+		}
+		objs, perr := guard.Parse([]byte(f.Manifest))
+		if perr != nil {
+			fail(w, http.StatusInternalServerError, perr.Error())
+			return
+		}
+		req.Lab = f.Lab
+		p, err = s.Engine.PlanApply(ctx, objs, f.Lab, "fault "+f.ID+" ("+f.Source+")")
 	case "destroy":
 		p, err = s.Engine.PlanDestroy(ctx, req.Lab)
 	case "rollback":
 		p, err = s.Engine.PlanRollback(ctx, req.ExecutionID)
 	default:
-		fail(w, http.StatusBadRequest, "action must be apply, destroy or rollback")
+		fail(w, http.StatusBadRequest, "action must be apply, fault, destroy or rollback")
 		return
 	}
 	if err != nil {
@@ -278,7 +298,7 @@ func (s *Server) createPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = s.Audit.Write(audit.Entry{Remote: remote(r), Action: "plan " + p.Action, Lab: p.Lab, PlanID: p.ID, Result: "ok",
-		Detail: fmt.Sprintf("create=%d update=%d delete=%d errors=%d", p.Summary.Create, p.Summary.Update, p.Summary.Delete, p.Summary.Errors)})
+		Detail: fmt.Sprintf("create=%d update=%d delete=%d errors=%d source=%s", p.Summary.Create, p.Summary.Update, p.Summary.Delete, p.Summary.Errors, p.Source)})
 	reply(w, http.StatusCreated, p)
 }
 
@@ -398,4 +418,13 @@ func (s *Server) verifyLab(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = s.Audit.Write(audit.Entry{Remote: remote(r), Action: "verify", Lab: l.Label, Result: "ok", Detail: fmt.Sprintf("%s (%s coverage, %d checks)", verdict, rep.Coverage, len(rep.Checks))})
 	reply(w, http.StatusOK, rep)
+}
+
+func (s *Server) faults(w http.ResponseWriter, _ *http.Request) {
+	l, err := faults.List(s.LabsDir)
+	if err != nil {
+		fail(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	reply(w, http.StatusOK, l)
 }

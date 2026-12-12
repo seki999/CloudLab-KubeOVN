@@ -159,8 +159,28 @@ export interface ProbeResult {
   finishedAt: string;
 }
 
+export interface LocalText {
+  zh: string;
+  en: string;
+  ja: string;
+}
+
+export interface FaultInfo {
+  id: string;
+  lesson: string;
+  slug: string;
+  lab: string;
+  title: LocalText;
+  symptom: LocalText;
+  hint: LocalText;
+  breaks: string[];
+  manifest: string;
+  source: string;
+}
+
 export type PlanRequest =
   | { action: 'apply'; labId: string; lab?: string }
+  | { action: 'fault'; faultId: string }
   | { action: 'apply'; manifest: string; lab: string }
   | { action: 'destroy'; lab: string }
   | { action: 'rollback'; executionId: string };
@@ -227,6 +247,7 @@ export const liveApi = {
   audit: (limit = 30) => call<AuditEntry[]>('GET', `/audit?limit=${limit}`),
   probe: (req: ProbeRequest) => call<ProbeResult>('POST', '/probes', req),
   probes: () => call<ProbeResult[]>('GET', '/probes'),
+  faults: () => call<FaultInfo[]>('GET', '/faults'),
   verifyLab: (id: string) => call<VerifyReport>('POST', `/labs/${encodeURIComponent(id)}/verify`, {}),
 };
 

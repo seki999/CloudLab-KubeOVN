@@ -1,0 +1,39 @@
+# LIVE fault: the database rule allows the wrong port.
+title:
+  zh: 数据库安全组放行了错误的端口
+  en: Database security group allows the wrong port
+  ja: DB のセキュリティグループが誤ったポートを許可
+symptom:
+  zh: 应用层连不上 db:5432（超时），Web 层也连不上。数据库 Pod 本身是 Running/Ready。
+  en: The app tier can no longer connect to db:5432 (timeout), and neither can the web tier. The database pod itself is Running and Ready.
+  ja: アプリ層が db:5432 に接続できなくなりました（タイムアウト）。Web 層も接続できません。DB の Pod 自体は Running/Ready です。
+hint:
+  zh: 安全组规则同时匹配协议、端口范围和来源。看看 cl-sg-db 入站规则的 portRangeMin / portRangeMax。
+  en: A rule matches protocol, port range and source together. Look at portRangeMin / portRangeMax of cl-sg-db's ingress rule.
+  ja: ルールはプロトコル・ポート範囲・送信元の組み合わせで一致します。cl-sg-db のインバウンドルールの portRangeMin / portRangeMax を確認してください。
+breaks:
+  - app tier (cl-sg-app) reaches db:5432
+manifest: |
+  apiVersion: kubeovn.io/v1
+  kind: SecurityGroup
+  metadata:
+    name: cl-sg-db
+    labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+  spec:
+    allowSameGroupTraffic: true
+    ingressRules:
+      - ipVersion: ipv4
+        policy: allow
+        priority: 10
+        protocol: tcp
+        portRangeMin: 5433
+        portRangeMax: 5433
+        remoteType: securityGroup
+        remoteSecurityGroup: cl-sg-app
+    egressRules:
+      - ipVersion: ipv4
+        policy: allow
+        priority: 10
+        protocol: all
+        remoteType: address
+        remoteAddress: 0.0.0.0/0

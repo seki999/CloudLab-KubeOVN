@@ -91,6 +91,12 @@ browser http://127.0.0.1:18080/#/live
   `coverage`. `full` means the same assertions as `verify.sh`; `partial` must list what is not covered
   (a test refuses `full` when `verify.sh` uses `vtysh`, `kubectl ko`, `ip netns` or DF pings).
   `verify.sh` stays the complete check in the VM (`cloudlab lab verify`).
+- **Faults** (`internal/faults`): `labs/NN-slug/faults/<id>.yaml` holds a complete copy of some of the
+  lesson's own objects with one mistake, translated title/symptom/hint, and `breaks` (the lesson checks
+  that must fail). `POST plans {action: fault}` turns it into an ordinary apply plan (diff, code,
+  stale check, audit with the fault's source); repair is a rollback, a re-apply of the lesson or the
+  student's own YAML. Tests require that a fault only changes existing lesson objects with the same
+  labels, actually differs from them and names real checks.
 - **Diagnostics** (`internal/probe`): `ping`, `tcp` (busybox `nc`) or `traceroute` from a lab pod to an
   IPv4 address. There is no `pods/exec`: the API creates a short-lived pod (`cl-probe-<id>`, labelled
   `cloudlab.io/probe=true`, 100m/32Mi limits, all capabilities dropped except `NET_RAW`, 40 s deadline)

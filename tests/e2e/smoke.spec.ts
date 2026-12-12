@@ -102,6 +102,8 @@ test('LIVE LAB page shows no data and explains why when there is no backend', as
   await expect(page.getByTestId('live-offline')).toBeVisible();
   await expect(page.getByTestId('live-subnet')).toHaveCount(0);
   await expect(page.getByTestId('live-plan')).toHaveCount(0);
+  await expect(page.getByTestId('live-faults')).toHaveCount(0);
+  await expect(page.getByTestId('live-verify')).toHaveCount(0);
   await expect(page.getByTestId('live-status')).toContainText('LIVE LAB');
 });
 

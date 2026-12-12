@@ -1,0 +1,39 @@
+# LIVE fault: the database security group lets everyone in.
+title:
+  zh: 数据库安全组对所有地址开放
+  en: Database security group open to everyone
+  ja: DB のセキュリティグループが全アドレスに開放
+symptom:
+  zh: 应用层照常访问数据库，但公有子网里的 Web 层现在也能连上 db:5432，分层隔离失效。
+  en: The app tier still reaches the database, but the web tier in the public subnet can now connect to db:5432 too; the tiering is gone.
+  ja: アプリ層は通常どおり DB に接続できますが、パブリックサブネットの Web 層も db:5432 に接続できてしまい、階層の分離が崩れています。
+hint:
+  zh: 比较 cl-sg-db 入站规则的 remoteType：按安全组（cl-sg-app）还是按地址（0.0.0.0/0）？可以在 LIVE LAB 控制台重新对第 11 课生成 Plan 查看差异。
+  en: Compare the remoteType of cl-sg-db's ingress rule — by security group (cl-sg-app) or by address (0.0.0.0/0)? Re-planning lesson 11 on the LIVE LAB page shows the difference.
+  ja: cl-sg-db のインバウンドルールの remoteType を比べてください。セキュリティグループ（cl-sg-app）か、アドレス（0.0.0.0/0）か。LIVE LAB でレッスン 11 を再度 Plan すると差分が見えます。
+breaks:
+  - web tier (no security group) cannot reach db:5432
+manifest: |
+  apiVersion: kubeovn.io/v1
+  kind: SecurityGroup
+  metadata:
+    name: cl-sg-db
+    labels: { app.kubernetes.io/part-of: cloudlab-kubeovn, cloudlab.io/managed: "true", cloudlab.io/lab: lesson11 }
+  spec:
+    allowSameGroupTraffic: true
+    ingressRules:
+      - ipVersion: ipv4
+        policy: allow
+        priority: 10
+        protocol: tcp
+        portRangeMin: 5432
+        portRangeMax: 5432
+        remoteType: address
+        remoteAddress: 0.0.0.0/0
+    egressRules:
+      - ipVersion: ipv4
+        policy: allow
+        priority: 10
+        protocol: all
+        remoteType: address
+        remoteAddress: 0.0.0.0/0
