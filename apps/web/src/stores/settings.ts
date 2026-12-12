@@ -4,7 +4,10 @@ import { ref, watch } from 'vue';
 export type Locale = 'zh' | 'en' | 'ja';
 export type Theme = 'dark' | 'light';
 
-const KEY = 'cloudlab.settings.v1';
+// v2: the default theme became light. v1 saved the theme on every settings change, so a
+// stored 'dark' does not mean the user chose it; v1 values are migrated without the theme.
+const KEY = 'cloudlab.settings.v2';
+const OLD_KEY = 'cloudlab.settings.v1';
 
 interface Persisted {
   theme: Theme;
@@ -16,11 +19,15 @@ interface Persisted {
 }
 
 function read(): Persisted {
-  const def: Persisted = { theme: 'dark', locale: 'zh', sidebarCollapsed: false, aiEndpoint: 'http://127.0.0.1:11434', aiModel: '' };
+  const def: Persisted = { theme: 'light', locale: 'zh', sidebarCollapsed: false, aiEndpoint: 'http://127.0.0.1:11434', aiModel: '' };
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null;
-    if (!raw) return def;
-    const { theme, locale, sidebarCollapsed, aiEndpoint, aiModel } = { ...def, ...(JSON.parse(raw) as Partial<Persisted>) };
+    if (typeof localStorage === 'undefined') return def;
+    const raw = localStorage.getItem(KEY);
+    const old = raw ? null : localStorage.getItem(OLD_KEY);
+    if (!raw && !old) return def;
+    const parsed = JSON.parse((raw ?? old)!) as Partial<Persisted>;
+    if (!raw) delete parsed.theme;
+    const { theme, locale, sidebarCollapsed, aiEndpoint, aiModel } = { ...def, ...parsed };
     return { theme, locale, sidebarCollapsed, aiEndpoint, aiModel };
   } catch {
     return def;

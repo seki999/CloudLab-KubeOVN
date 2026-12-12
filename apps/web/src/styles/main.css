@@ -1,4 +1,3 @@
-:root,
 [data-theme='dark'] {
   --bg: #0e1420;
   --bg-elev: #151d2c;
@@ -30,8 +29,9 @@
   color-scheme: dark;
 }
 
+:root,
 [data-theme='light'] {
-  --bg: #f4f6fa;
+  --bg: #ffffff;
   --bg-elev: #ffffff;
   --bg-elev2: #eef1f7;
   --bg-hover: #e3e9f3;
