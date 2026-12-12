@@ -40,5 +40,5 @@ Exit code 3010 means "Hyper-V enabled, restart Windows and run again".
 Existing Kubernetes clusters and kubeconfigs on Windows, Docker Desktop, WSL distributions, other Hyper-V VMs and virtual switches, Windows networking (the VM uses the existing Default Switch). The uninstaller leaves Hyper-V enabled.
 
 > Status: the install steps through provisioning and `cloudlab doctor` were verified on one Windows 11 Pro machine
-> (Hyper-V, Standard profile). Start/Stop/Update/Uninstall and the uninterrupted final steps are not yet verified —
+> (Hyper-V, Standard profile), as were Start/Stop (elevated). Update/Uninstall and the uninterrupted final steps are not yet verified —
 > see IMPLEMENTATION_STATUS.md.

@@ -28,11 +28,16 @@ environment · ⏳ not implemented. Nothing below is marked ✅ without an autom
 | `cloudlab doctor` | ✅ | all 11 checks passed (API, node, kube-ovn-controller, kube-ovn-cni, VPC `ovn-cluster`, only CNI, CoreDNS, console) |
 | In-cluster console build Job + NodePort 30080 bound to 192.168.254.10 + SSH tunnel on 127.0.0.1:18080 | ✅ | build Job completed in 26 s; console loads at http://127.0.0.1:18080; listener is loopback-only |
 | Lesson 5 LIVE verify.sh | ✅ | `PASS: Kube-OVN healthy and is the only CNI` |
+| Start-CloudLab.ps1 (elevated path) | ✅ | warm start: health check, loopback tunnel, browser opened non-elevated via explorer.exe; tunnel keeps running after the Start window is closed (HTTP 200) |
+| Stop-CloudLab.ps1 (elevated path) | ✅ | graceful shutdown in 7 s, tunnel closed, port 18080 released, data kept |
+| Cluster after a cold boot | ✅ | VM got a new Default Switch address (172.25.58.222 → .100); cluster healthy on the stable node address 192.168.254.10 |
 
 Bugs found and fixed during this install: module re-import reset installer state; a log reader could abort the
 install; ssh stderr notices were fatal under Windows PowerShell 5.1; Windows tar dropped exec bits; the
 `.kubernetes-cni-keep` placeholder was mistaken for a foreign CNI; the doctor CNI check silently passed without
-root; NodePort check raced kube-proxy; console QuickEdit froze the installer window (now disabled per window).
+root; NodePort check raced kube-proxy; console QuickEdit froze the installer window (now disabled per window); Start opened the browser elevated; a busy local port gave a false success; Stop tried to kill an
+elevated tunnel before elevating; after a cold start Start waited on the stale KVP address (now only an address
+whose SSH port answers is used).
 
 
 ## Written but NOT verified in a real environment
@@ -40,7 +45,9 @@ root; NodePort check raced kube-proxy; console QuickEdit froze the installer win
 | Area | Status | Notes |
 | --- | --- | --- |
 | Install-CloudLab.ps1 final steps `verify` → `shortcut` → automatic Start-CloudLab in one uninterrupted run | 🟡 | The same checks passed when run manually, but the last installer run froze (QuickEdit) before reaching them; a clean single run is still to be observed |
-| Start / Stop / Update / Uninstall scripts | 🟡 | Parse-checked only; the tunnel they open was verified manually with the same ssh options |
+| Cold Start-CloudLab with the stale-address fix in one run | 🟡 | The fix was tested against the reproduced stale/new addresses; a full Stop → cold Start cycle with the new code is still to be observed |
+| Start/Stop without UAC via Hyper-V Administrators (after sign-out) | 🟡 | Group membership added; not yet effective in the tested session |
+| Update-CloudLab.ps1 / Uninstall-CloudLab.ps1 | 🟡 | Parse-checked only |
 | `cloudlab lab start/verify/stop/cleanup` | 🟡 | `lab list` and lesson 5 verify ran; other lab subcommands not yet exercised |
 | Pinned optional versions (KubeVirt v1.6.0, ingress-nginx chart 4.12.1) | 🟡 | Not installed yet (on-demand per lesson) |
 | LIVE manifests and verify.sh for lessons 2, 4, 6, 9, 11, 16, 18, 21 | 🟡 | Written against the Kube-OVN CRD reference; not yet applied to the cluster (lesson 5 verified) |
